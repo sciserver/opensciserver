@@ -217,8 +217,9 @@ export const ContainerRun: FC = ({ }) => {
   }, [dataContainerID]);
 
   // A newly created container is not reachable right away, so the proxy answers 502 and the
-  // (cross-origin) iframe would render that error until the user reloads. Probe it through
-  // our own API route and only mount the iframe once the container responds.
+  // iframe would render that error until the user reloads. An iframe does not expose the HTTP
+  // status of its document (onLoad also fires for the error page), so probe the container
+  // through our own API route and only set the iframe src once it responds.
   useEffect(() => {
     if (!containerURL || !containerId) {
       return;

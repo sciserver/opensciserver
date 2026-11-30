@@ -3,8 +3,9 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 /**
  * Readiness probe for a freshly created compute container.
  *
- * The session iframe is cross-origin, so the browser cannot see the 502 the notebooks
- * proxy returns while the container is still starting. This route performs the request
+ * An iframe does not expose the HTTP status of its document, so the page cannot tell that
+ * the notebooks proxy is returning 502 while the container is still starting. A direct
+ * browser fetch would also hit CORS in local dev. This route performs the request
  * server-side and reports whether the container is past the 502/503/504 startup phase.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
