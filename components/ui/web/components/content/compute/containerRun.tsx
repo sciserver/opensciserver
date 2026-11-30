@@ -66,6 +66,9 @@ const Styled = styled.div`
 
 const userInactivityTimeOut = Number.parseInt(process.env.NEXT_PUBLIC_COMPUTE_USER_INACTIVITY_TIMEOUT || '2400000'); // User inactivity 40 minutes
 
+const containerReadyPollInterval = 2000; // ms between readiness probes
+const containerReadyTimeout = 120_000; // give up probing after 2 minutes
+
 export const ContainerRun: FC = ({ }) => {
 
   const router = useRouter();
@@ -92,6 +95,7 @@ export const ContainerRun: FC = ({ }) => {
   const [userLastActivity, setUserLastActivity] = useState<number>(Date.now());
   const [path, setPath] = useState<string>('/');
   const [loadingIframe, setLoadingIframe] = useState<boolean>(false);
+  const [iframeSrc, setIframeSrc] = useState<string>('');
 
   const globalLoading = useMemo(() => {
     if (router.isReady) {
@@ -212,16 +216,58 @@ export const ContainerRun: FC = ({ }) => {
     return '';
   }, [dataContainerID]);
 
+  // A newly created container is not reachable right away, so the proxy answers 502 and the
+  // (cross-origin) iframe would render that error until the user reloads. Probe it through
+  // our own API route and only mount the iframe once the container responds.
   useEffect(() => {
-    if (containerURL) {
+    if (!containerURL || !containerId) {
+      return;
+    }
+
+    let cancelled = false;
+    const probeUrl = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/api/container-ready`;
+
+    const waitUntilReady = async () => {
+      const deadline = Date.now() + containerReadyTimeout;
+      while (!cancelled && Date.now() < deadline) {
+        try {
+          const res = await fetch(probeUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: containerId, token })
+          });
+          const { ready } = await res.json();
+          if (ready) {
+            break;
+          }
+        }
+        catch {
+          // Probe failed; retry until the deadline.
+        }
+        await new Promise((resolve) => setTimeout(resolve, containerReadyPollInterval));
+      }
+      // On timeout, load anyway so the user sees the real error instead of an endless spinner.
+      if (!cancelled) {
+        setIframeSrc(containerURL);
+      }
+    };
+
+    waitUntilReady();
+    return () => {
+      cancelled = true;
+    };
+  }, [containerURL, containerId]);
+
+  useEffect(() => {
+    if (iframeSrc) {
       trackUserActivity();
     }
-  }, [containerURL]);
+  }, [iframeSrc]);
 
   return <Styled {...{ open: drawerOpen, appBar: showAppBar }}>
     <iframe
       id="container-iframe"
-      src={containerURL}
+      src={iframeSrc || undefined}
       title="Container rendering"
       onLoad={() => setLoadingIframe(false)}
     />
