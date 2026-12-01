@@ -22,7 +22,11 @@
       <pre>{{ dataset.users }}</pre>
       <h4>Groups and memberships: recorded state and SQL observations</h4>
       <pre>{{ dataset.groups }}</pre>
-      <details><summary>Operation journal</summary><pre>{{ dataset.operations }}</pre></details>
+      <button class="btn btn-default" :aria-expanded="journalVisible ? 'true' : 'false'"
+              aria-controls="toy-data-journal" @click="journalVisible = !journalVisible">
+        {{ journalVisible ? 'Hide operation journal' : 'Show operation journal' }}
+      </button>
+      <pre v-if="journalVisible" id="toy-data-journal">{{ dataset.operations }}</pre>
     </template>
   </section>
 </template>
@@ -32,7 +36,7 @@ import axios from 'axios';
 
 export default {
   name: 'TestData',
-  data: () => ({ declaration: '', dataset: null, credentials: null, error: '', busy: false, alive: true }),
+  data: () => ({ declaration: '', dataset: null, credentials: null, error: '', busy: false, alive: true, journalVisible: false }),
   computed: { exists() { return this.dataset && this.dataset.state !== 'absent'; } },
   async mounted() {
     try {

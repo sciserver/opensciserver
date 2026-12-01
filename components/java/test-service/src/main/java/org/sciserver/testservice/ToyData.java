@@ -48,6 +48,11 @@ public class ToyData {
         this.mapper = mapper;
     }
 
+    /** Match the broker's password construction and the unchanged login portal's policy. */
+    static String newPassword() {
+        return "_#Aa1." + (UUID.randomUUID().toString() + UUID.randomUUID()).replaceAll("(.{3})", "$1.");
+    }
+
     private String root() {
         return "/api/v1/namespaces/" + settings.namespace + "/secrets";
     }
@@ -235,7 +240,7 @@ public class ToyData {
             for (JsonNode logical : spec.path("users")) {
                 users.putObject(logical.asText())
                         .put("username", "test_user_" + UUID.randomUUID().toString().replace("-", ""))
-                        .put("password", UUID.randomUUID().toString() + UUID.randomUUID()).put("state", "reserved");
+                        .put("password", newPassword()).put("state", "reserved");
             }
             ObjectNode groups = state.putObject("groups");
             for (JsonNode group : spec.path("groups")) {
@@ -287,10 +292,18 @@ public class ToyData {
                 save(state);
             }
             accounts.assertAbsent(username);
+            // Repair only unused legacy credentials, after proving both user and project absent.
+            if (!user.path("password").asText().startsWith("_#Aa1.")) {
+                user.put("password", newPassword());
+                journal(state, "account", logical, "unused credentials upgraded; unwind=deleteAccount");
+            }
             api.register(user);
             identity = accounts.identify(username, user.path("password").asText());
         }
-        if (identity == null || (user.has("identity") && !user.path("identity").equals(identity))) {
+        if (identity == null) {
+            throw conflict("Registration returned without a verifiable account; check registration policy or approval");
+        }
+        if (user.has("identity") && !user.path("identity").equals(identity)) {
             throw conflict("Account ownership changed");
         }
         user.set("identity", identity);

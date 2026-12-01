@@ -56,7 +56,9 @@ Kubernetes Secret values are base64 encoded, not automatically encrypted at rest
 protect access using the cluster's normal Secret controls.
 
 Repeated Populate reuses credentials and existing accounts/groups, verifies
-ownership, and completes pending invitations or missing memberships. It does not
+ownership, and completes pending invitations or missing memberships. Generated passwords satisfy the login portal's character and sequence rules.
+An unused legacy password is upgraded only after confirming that neither its
+Keystone user nor project exists; existing account passwords are never reset. It does not
 reset passwords, adopt accounts by name alone, or overwrite unexpected roles,
 ownership or extra memberships. Missing owned resources may be recreated;
 remaining state from a partially deleted account blocks recreation. An interrupted

@@ -244,6 +244,48 @@ class ToyDataTest {
     }
 
     @Test
+    void passwordsSatisfyLoginPortalCharacterLengthAndSequenceRules() {
+        org.passay.PasswordValidator validator = new org.passay.PasswordValidator(List.of(
+                new org.passay.LengthRule(8, 128),
+                new org.passay.CharacterRule(org.passay.EnglishCharacterData.UpperCase, 1),
+                new org.passay.CharacterRule(org.passay.EnglishCharacterData.LowerCase, 1),
+                new org.passay.CharacterRule(org.passay.EnglishCharacterData.Digit, 1),
+                new org.passay.CharacterRule(org.passay.EnglishCharacterData.Special, 1),
+                new org.passay.IllegalSequenceRule(org.passay.EnglishSequenceData.Alphabetical, 4, false),
+                new org.passay.IllegalSequenceRule(org.passay.EnglishSequenceData.Numerical, 4, false),
+                new org.passay.IllegalSequenceRule(org.passay.EnglishSequenceData.USQwerty, 4, false),
+                new org.passay.WhitespaceRule()));
+        assertFalse(validator.validate(new org.passay.PasswordData(java.util.UUID.randomUUID().toString())).isValid());
+        for (int index = 0; index < 256; index++) {
+            assertTrue(validator.validate(new org.passay.PasswordData(ToyData.newPassword())).isValid());
+        }
+    }
+
+    @Test
+    void failedLegacyRegistrationUpgradesOnlyUnusedCredentialsOnRetry() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY)).when(api).register(any());
+        assertThrows(ResponseStatusException.class, () -> data.populate("admin", spec));
+        ObjectNode state = (ObjectNode) mapper.readTree(java.util.Base64.getDecoder()
+                .decode(secret.at("/data/state.json").asText()));
+        ((ObjectNode) state.at("/users/alice")).put("password", "old-lowercase-uuid");
+        ((ObjectNode) secret.path("data")).put("state.json", java.util.Base64.getEncoder()
+                .encodeToString(state.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        doAnswer(call -> {
+            JsonNode user = call.getArgument(0);
+            String username = user.path("username").asText();
+            assertTrue(user.path("password").asText().startsWith("_#Aa1."));
+            identities.put(username, mapper.createObjectNode().put("userId", username)
+                    .put("projectId", "project-" + username).put("domainId", "default"));
+            return null;
+        }).when(api).register(any());
+        data.populate("admin", spec);
+        assertTrue(data.credentials("admin").getBody().get(0).path("password").asText().startsWith("_#Aa1."));
+        JsonNode credentials = data.credentials("admin").getBody();
+        data.populate("admin", spec);
+        assertEquals(credentials, data.credentials("admin").getBody());
+    }
+
+    @Test
     void validationRejectsDuplicateUsersUnknownMembersAndExtraFields() throws Exception {
         for (String invalid : List.of(
                 "{\"name\":\"test\",\"users\":[\"a\",\"a\"],\"groups\":[]}",
