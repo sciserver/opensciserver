@@ -21,13 +21,18 @@ public class RemoteHttp {
     /** Perform a bounded request without following redirects. */
     public Reply call(URI uri, String method, String authHeader, String token, String body)
             throws IOException, InterruptedException {
+        return call(uri, method, authHeader, token, body, null);
+    }
+
+    Reply call(URI uri, String method, String authHeader, String token, String body, String contentType)
+            throws IOException, InterruptedException {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json");
         if (token != null) {
             request.header(authHeader, token);
         }
         if (body != null) {
-            request.header("Content-Type", "PATCH".equals(method)
+            request.header("Content-Type", contentType != null ? contentType : "PATCH".equals(method)
                     ? "application/merge-patch+json" : "application/json");
         }
         request.method(method, body == null ? HttpRequest.BodyPublishers.noBody()

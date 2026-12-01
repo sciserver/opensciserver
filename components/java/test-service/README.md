@@ -148,3 +148,19 @@ both test-service and integration-tests images plus the dashboard-build image.
 Enable `testService.racmCleanup.enabled` and preserve the broker credentials/key.
 
 Focused UI checks: `cd components/ui/dashboard && npm run check:integration-tests`.
+
+## Managed test data
+
+The Integration Tests dashboard now has Tests and Test Data tabs. The data tab
+manages one declarative RACM dataset through `/api/test-data`: GET inspection,
+POST `/populate`, DELETE teardown, GET `/definition`, and explicit GET
+`/credentials`. All require server-verified administrator access and use no-store
+responses. The service generates and reuses passwords in its own Kubernetes
+Secret, independent of temporary runner leases; no PVC or supplied Secret is
+needed for dataset credentials.
+
+See the [declaration, CLI, ownership and teardown contract](../../../tests/integration/toydata/README.md#managed-racm-dataset).
+Rebuild test-service and dashboard-build, and upgrade Helm to grant the narrowly
+scoped dataset Secret permissions. Existing services and runner images do not
+need changes for this feature. Keep a single replica; retain the dataset Secret
+until Depopulate succeeds.

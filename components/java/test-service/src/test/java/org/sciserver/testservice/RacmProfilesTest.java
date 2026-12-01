@@ -71,6 +71,27 @@ class RacmProfilesTest {
     }
 
     @Test
+    void toyGroupInspectionUsesExactIdentityAndReadsMembershipWithoutMutation() throws Exception {
+        final String name = "test_group_0123456789abcdef0123456789abcdef";
+        sql("ALTER TABLE dbo.t_UserGroup ADD description VARCHAR(128)");
+        sql("ALTER TABLE dbo.t_Member ADD memberRole VARCHAR(32)");
+        sql("ALTER TABLE dbo.t_Member ADD status VARCHAR(32)");
+        assertEquals("absent", profiles.toyGroup(name, 99).get("state"));
+        sql("UPDATE dbo.t_UserGroup SET name='" + name + "', description='owned marker', ownerId=1 WHERE ID=2");
+        sql("UPDATE dbo.t_Member SET memberRole='OWNER', status='OWNER' WHERE ID=10");
+        Map<String, Object> observed = profiles.toyGroup(name, 2);
+        assertEquals(2L, observed.get("id"));
+        assertEquals(1L, observed.get("ownerId"));
+        assertEquals("owned marker", observed.get("description"));
+        assertEquals(1, ((java.util.List<?>) observed.get("members")).size());
+        assertThrows(ResponseStatusException.class, () -> profiles.toyGroup(name, 3));
+        assertThrows(ResponseStatusException.class,
+                () -> profiles.toyGroup("test_group_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 2));
+        assertEquals(2, count("t_UserGroup"));
+        assertEquals(1, count("t_Member"));
+    }
+
+    @Test
     void previewDoesNotMutateAndDeleteIsIdempotentWithoutDeletingPublicGroup() throws Exception {
         assertEquals("deletable", profiles.inspect(USER, "keystone-id").get("state"));
         assertEquals(1, count("t_User"));

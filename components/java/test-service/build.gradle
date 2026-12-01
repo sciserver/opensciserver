@@ -24,4 +24,5 @@ bootJar { archiveFileName = 'test-service.jar' }
 // The runner owns the report format; the harness only validates its log record.
 processResources {
     from('../../../tests/integration/contract/report.schema.json')
+    from('../../../tests/integration/toydata/dataset.json')
 }

@@ -62,7 +62,7 @@ public class AccountProvider {
         }
     }
 
-    private String login(String username, String password) {
+    String login(String username, String password) {
         RemoteHttp.Reply reply = request(settings.baseUrl + "/login-portal/api/auth", "POST", null,
                 Map.of("username", username, "password", password));
         if (reply.status != 200 || reply.body.isBlank() || reply.body.length() > 8192) {

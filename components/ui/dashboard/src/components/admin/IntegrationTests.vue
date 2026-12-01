@@ -3,6 +3,12 @@
     <h2>Integration Tests</h2>
     <div v-if="!isAdmin" class="alert alert-info">Administrator access is required.</div>
     <template v-else>
+      <ul class="nav nav-tabs">
+        <li :class="{ active: tab === 'tests' }"><a href="#" @click.prevent="tab = 'tests'">Tests</a></li>
+        <li :class="{ active: tab === 'data' }"><a href="#" @click.prevent="tab = 'data'">Test Data</a></li>
+      </ul>
+      <test-data v-if="tab === 'data'" />
+      <div v-show="tab === 'tests'">
       <p>Run the account creation/deletion check, or the full integration suite. Tests modify this deployment.</p>
       <p>The account check requires RACM cleanup enabled. The full suite also needs fileservice and compute fixtures.</p>
       <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
@@ -38,16 +44,19 @@
         <details><summary>Pod status</summary><pre>{{ current.podStatus || current.conditions }}</pre></details>
         <details><summary>Raw logs</summary><pre>{{ current.logs }}</pre></details>
       </section>
+      </div>
     </template>
   </div>
 </template>
 
 <script>
 import axios from 'axios';
+import TestData from './TestData';
 
 export default {
   name: 'IntegrationTests',
-  data: () => ({ runs: [], current: null, busy: false, error: '', timer: null, generation: 0 }),
+  components: { TestData },
+  data: () => ({ tab: 'tests', runs: [], current: null, busy: false, error: '', timer: null, generation: 0 }),
   computed: {
     isAdmin() { return this.$store.getters.isAdmin; },
     terminal() { return this.current && ['finished', 'cancelled'].indexOf(this.current.state) !== -1; },

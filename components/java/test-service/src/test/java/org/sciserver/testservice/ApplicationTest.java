@@ -28,6 +28,13 @@ class ApplicationTest {
     void probesArePublicButApiRequiresExplicitAuthentication() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
         mvc.perform(get("/api/test-runs")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/test-data")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/test-data/definition")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/test-data/credentials")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/test-data/populate").contentType("application/json").content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/test-data"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/test-runs").contentType("application/json").content("{}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/test-runs/12345678-1234-1234-1234-123456789012"))

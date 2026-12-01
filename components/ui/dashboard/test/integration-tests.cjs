@@ -6,8 +6,9 @@ const source = fs.readFileSync('src/components/admin/IntegrationTests.vue', 'utf
 const parsed = compiler.parseComponent(source);
 assert.deepStrictEqual(compiler.compile(parsed.template.content).errors, []);
 assert(!source.includes('v-html'), 'Reports and logs must be rendered as escaped text');
+const checks = [];
 
-(async () => {
+checks.push((async () => {
   const calls = [];
   const sandbox = {
     module: { exports: {} },
@@ -16,6 +17,7 @@ assert(!source.includes('v-html'), 'Reports and logs must be rendered as escaped
     setTimeout, clearTimeout,
   };
   vm.runInNewContext(parsed.script.content.replace("import axios from 'axios';", 'const axios = transport;')
+    .replace("import TestData from './TestData';", 'const TestData = {};')
     .replace('export default', 'module.exports ='), sandbox);
   const component = sandbox.module.exports;
   const context = { $store: { state: { token: 'current-session' } } };
@@ -37,4 +39,46 @@ assert(!source.includes('v-html'), 'Reports and logs must be rendered as escaped
   await pending;
   assert.strictEqual(stale.current, null, 'Navigation must ignore an in-flight polling response');
   console.log('Integration UI template, routing, session header and polling checks passed.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})());
+
+checks.push((async () => {
+  const dataSource = fs.readFileSync('src/components/admin/TestData.vue', 'utf8');
+  const parsedData = compiler.parseComponent(dataSource);
+  assert.deepStrictEqual(compiler.compile(parsedData.template.content).errors, []);
+  assert(!dataSource.includes('v-html'));
+  const calls = [];
+  const sandbox = {
+    module: { exports: {} }, DASHBOARD_CONTEXT_PATH: '/test/dashboard/',
+    transport: async request => { calls.push(request); return { data: { state: 'absent' } }; },
+  };
+  vm.runInNewContext(parsedData.script.content.replace("import axios from 'axios';", 'const axios = transport;')
+    .replace('export default', 'module.exports ='), sandbox);
+  const component = sandbox.module.exports;
+  const context = { $store: { state: { token: 'current-admin' } }, alive: true, credentials: ['old-secret'] };
+  context.request = component.methods.request.bind(context);
+  await component.methods.inspect.call(context);
+  assert.strictEqual(context.credentials, null, 'Refreshing hides revealed credentials');
+  assert.strictEqual(calls[0].url, '/test/test-service/api/test-data');
+  assert.strictEqual(calls[0].headers['X-Auth-Token'], 'current-admin');
+  assert(!calls.some(call => call.url.endsWith('/credentials')), 'Inspection must not fetch passwords');
+  context.request = async (method, suffix) => { calls.push({ method, suffix }); return [{ password: 'revealed' }]; };
+  await component.methods.reveal.call(context);
+  assert.strictEqual(context.credentials[0].password, 'revealed');
+  assert.strictEqual(calls[calls.length - 1].suffix, '/credentials');
+  component.beforeDestroy.call(context);
+  assert.strictEqual(context.credentials, null);
+  let complete;
+  context.alive = true;
+  context.request = () => new Promise(resolve => { complete = resolve; });
+  const pending = component.methods.reveal.call(context);
+  component.beforeDestroy.call(context);
+  complete([{ password: 'late' }]);
+  await pending;
+  assert.strictEqual(context.credentials, null, 'Leaving the pane ignores in-flight credential responses');
+  sandbox.DASHBOARD_CONTEXT_PATH = '//foreign.example/dashboard';
+  await assert.rejects(component.methods.request.call(context, 'get'));
+  console.log('Test Data template, admin header, credential reveal/hiding and stale response checks passed.');
+})());
+
+// Vue's compiler can retain runtime handles; exit after all asynchronous assertions settle.
+Promise.all(checks).then(() => process.exit(0), error => { console.error(error); process.exit(1); });

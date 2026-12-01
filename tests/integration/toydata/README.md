@@ -1,8 +1,97 @@
 # Toy-data dependencies and lifecycle
 
+## Managed RACM dataset
+
+The test-service now implements the accounts/groups/memberships layer. Later
+fileservice/compute population remains planned. The dashboard's **Admin →
+Integration Tests → Test Data** tab offers Populate, Inspect, Depopulate and an
+explicit Reveal credentials action. The Tests tab retains the test harness. Existing tests continue using independent
+broker fixtures; they do not automatically consume this dataset yet.
+
+The starter declaration is [dataset.json](dataset.json): logical users `alice`,
+`bob`, `carol`, and two private groups with different owners and an overlapping
+member. Logical names are stable selectors; actual usernames/group names have
+random suffixes to avoid colliding with existing accounts. Users are ordinary
+users, not administrators. Owners become group owners automatically; listed
+members are invited and accept as themselves with role `MEMBER`.
+
+A declaration has `name`, `users` (1–6 distinct logical names), and `groups`
+(0–4 entries with `name`, `owner`, `members`). Names are lowercase letters/digits
+and hyphens, beginning with a letter, at most 32 characters. Owners and members
+must refer to declared users; omit the owner from `members`. Only one dataset is
+supported per deployment, and its declaration is fixed until complete teardown.
+
+```sh
+export TEST_SERVICE_URL=https://sciserver.example.org/test/test-service
+curl --fail-with-body -X POST \
+  -H "X-Auth-Token: $(cat /path/to/protected-session-token)" \
+  -H 'Content-Type: application/json' \
+  --data-binary @tests/integration/toydata/dataset.json \
+  "$TEST_SERVICE_URL/api/test-data/populate"
+curl --fail-with-body \
+  -H "X-Auth-Token: $(cat /path/to/protected-session-token)" \
+  "$TEST_SERVICE_URL/api/test-data"
+curl --fail-with-body -X DELETE \
+  -H "X-Auth-Token: $(cat /path/to/protected-session-token)" \
+  "$TEST_SERVICE_URL/api/test-data"
+```
+
+All endpoints require the current SciServer admin session. GET
+`/api/test-data/definition` supplies the starter declaration; GET
+`/api/test-data/credentials` explicitly reveals generated usernames/passwords.
+Responses use `Cache-Control: no-store`. Credentials are hidden by default and
+cleared when leaving the dashboard data pane; they are never in ordinary status
+responses or test reports. Reveal grants access to all dataset accounts, so use it
+only on trusted admin devices. There is no operator-supplied password override.
+
+### Persistence, reconciliation and unwinding
+
+The service creates one Kubernetes Secret named `<test-service-owner>-toy-data`
+(e.g. `sciserver-test-service-toy-data`). It contains random per-user passwords,
+immutable provider IDs, the declaration, and a bounded journal of recent logical
+operations and their unwinder names. Intent is persisted before creation. The
+Secret survives service/pod restarts and is independent of broker leases and
+runner Jobs. This is not a database snapshot or a full immutable audit log.
+Kubernetes Secret values are base64 encoded, not automatically encrypted at rest;
+protect access using the cluster's normal Secret controls.
+
+Repeated Populate reuses credentials and existing accounts/groups, verifies
+ownership, and completes pending invitations or missing memberships. It does not
+reset passwords, adopt accounts by name alone, or overwrite unexpected roles,
+ownership or extra memberships. Missing owned resources may be recreated;
+remaining state from a partially deleted account blocks recreation. An interrupted
+registration with only a project and no provable user requires manual review.
+An interrupted group creation is reconciled using its random name, persisted
+marker and verified owner, then its recorded ID. Conflicts retain the Secret for
+inspection and retry. Inspect uses provider reads and SQL, avoiding toy-user
+sessions that might recreate deleted profiles. Recorded state and current
+observations are shown separately; `ready` records the last successful Populate,
+not continuous reconciliation.
+
+Depopulate removes owned groups (including their memberships and the shares RACM's
+group-delete API removes), verifies their SQL absence, then removes exact owned
+Keystone users/projects and guarded RACM profiles and verifies absence. Unexpected
+account references block deletion; no arbitrary dependency cascade is added.
+It removes the Secret only after complete success. If cleanup stops, retry
+Depopulate after resolving the blocker. Keep the Secret until then: deleting it
+manually loses ownership evidence and passwords. There is no expiry-based cleanup
+of datasets, so long-lived downstream tests can reuse them.
+
+Operations are synchronous and serialized within the single test-service replica.
+A timeout can leave an operation still running; Inspect before retrying. This is
+not an atomic cross-service transaction, and it does not roll back unrelated
+platform mutations. Teardown can be blocked once fileservice/compute fixtures or
+other resources refer to these accounts. Those resources must unwind first.
+
+Helm supplies broker credentials and RACM SQL cleanup settings. Both must be
+enabled. The service account receives create access for Secrets (Kubernetes RBAC
+cannot constrain create by resource name), but get/update/delete access is limited
+to its managed dataset Secret. The service exposes no arbitrary Secret API.
+
+
 This is the resource-level companion to the [service dependency map](../service-dependencies.md).
 It describes the APIs and code on this branch, then derives a provisioning and
-cleanup plan. **The plan is documentation, not an implemented population tool or
+cleanup plan. **The remaining cross-service plan is documentation, not an implemented population tool or
 a guarantee of complete cleanup.** No existing service changes are assumed.
 
 The baseline toy-data plan assumes registration approval is disabled. Testing
@@ -291,7 +380,8 @@ see the [deletion dependency investigation](racm-deletion.md).
 
 ## Ownership record for a future population tool
 
-This is a proposed tool contract, not functionality already implemented here:
+The managed RACM dataset above implements a small first version of this design;
+the complete cross-service contract remains proposed:
 
 - Maintain a durable operation journal. Each entry represents one logical
   population operation (not each HTTP request) and identifies a single unwinder
@@ -301,7 +391,8 @@ This is a proposed tool contract, not functionality already implemented here:
   and repeated invocation, and reports any unresolved resources. Cleanup follows
   operation dependencies while preserving required owner credentials. This is
   compensating cleanup, not an atomic cross-service transaction or a guarantee
-  of an exact inverse. Journal storage technology is not yet decided.
+  of an exact inverse. The RACM implementation stores its bounded operation journal in the managed Secret.
+  Storage for a larger cross-service journal remains undecided.
 - Give each dataset instance an ID. Record logical names, returned service IDs,
   owner IDs, dependency IDs, cleanup operation and state for every created object
   and relationship. Use names as labels, not as the sole proof of ownership.
@@ -323,7 +414,8 @@ This is a proposed tool contract, not functionality already implemented here:
 These describe the merged broker/runner tests, not the proposed toy-data tool.
 The broker tracks account ownership and retries abandoned account cleanup;
 tests register in-process cleanup hooks, which forced termination can prevent.
-The logical-operation journal and complete cross-service cleanup are not yet implemented.
+A bounded logical-operation journal is implemented for the managed RACM dataset.
+Complete cross-service cleanup remains planned.
 
 | File and function | Created or potentially materialized state | Current teardown |
 | --- | --- | --- |

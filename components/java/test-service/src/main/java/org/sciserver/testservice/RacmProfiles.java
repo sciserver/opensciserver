@@ -56,6 +56,49 @@ public class RacmProfiles {
         }
     }
 
+    /** Read exact toy-group ownership and memberships without creating a user session/profile. */
+    public Map<String, Object> toyGroup(String name, long id) {
+        if (!settings.racmCleanupEnabled || !name.matches("test_group_[a-f0-9]{32}")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Toy group inspection not configured");
+        }
+        try (Connection connection = connections.open();
+                PreparedStatement query = statement(connection,
+                        "SELECT ID, name, description, ownerId FROM dbo.t_UserGroup WHERE name = ? OR ID = ?",
+                        name, id);
+                ResultSet rows = query.executeQuery()) {
+            if (!rows.next()) {
+                return Map.of("state", "absent");
+            }
+            long actualId = rows.getLong("ID");
+            if (!name.equals(rows.getString("name")) || (id > 0 && id != actualId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Toy group identity changed");
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("state", "present");
+            result.put("id", actualId);
+            result.put("groupName", rows.getString("name"));
+            result.put("description", rows.getString("description"));
+            result.put("ownerId", rows.getLong("ownerId"));
+            if (rows.next()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ambiguous toy group identity");
+            }
+            List<Map<String, Object>> members = new ArrayList<>();
+            try (PreparedStatement membersQuery = statement(connection,
+                    "SELECT m.scisEntityId, m.memberRole, m.status FROM dbo.t_Member m WHERE m.containerId = ?",
+                    actualId);
+                    ResultSet memberRows = membersQuery.executeQuery()) {
+                while (memberRows.next()) {
+                    members.add(Map.of("id", memberRows.getLong("scisEntityId"),
+                            "role", memberRows.getString("memberRole"), "status", memberRows.getString("status")));
+                }
+            }
+            result.put("members", members);
+            return result;
+        } catch (SQLException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Toy group SQL inspection unavailable");
+        }
+    }
+
     private PreparedStatement statement(Connection connection, String sql, Object... values) throws SQLException {
         PreparedStatement statement = connection.prepareStatement(sql);
         statement.setQueryTimeout(10);

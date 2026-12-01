@@ -31,6 +31,82 @@ tests additionally expect Storage/persistent and Temporary/scratch user volumes;
 compute execution requires an accessible domain and notebook image. Missing
 capabilities produce failures rather than silently skipped tests.
 
+## Current test claims
+
+The deployment-facing tests reside here in `test_preflight.py`, `test_register.py`,
+`test_api.py` and `test_logout.py`. The [catalog](contract/catalog.json) defines
+17 selectable test IDs and their dependencies. The table below states the
+assertions made by the current implementations; a pass establishes these checks
+for that run, not general service correctness. HTTP requests follow redirects
+unless a row explicitly says otherwise.
+
+| Test ID | Implementation (file → class.method) | What a passing test establishes |
+| --- | --- | --- |
+| `preflight.login` | [test_preflight.py](test_preflight.py) → `TestPreflight.test_login_portal` | GET `/login-portal/` ultimately returns HTTP 200. |
+| `preflight.dashboard` | [test_preflight.py](test_preflight.py) → `TestPreflight.test_dashboard` | GET `/dashboard/` ultimately returns HTTP 200. |
+| `preflight.compute` | [test_preflight.py](test_preflight.py) → `TestPreflight.test_compute` | GET `/compute/` ultimately returns HTTP 200. |
+| `identity.register` | [test_register.py](test_register.py) → `TestRegister.test_register` | Normal registration of a reserved account returns HTTP 302 without following redirects, supplies a nonempty `portalCookie`, and broker ownership recording succeeds. |
+| `identity.token` | [test_register.py](test_register.py) → `TestRegister.test_token` | GET `/racm/rest/resources` with the session fixture token returns HTTP 200. It does not inspect resource contents. |
+| `fileservice.volumes` | [test_api.py](test_api.py) → `TestApi.test_fileservice_basic_volumes` | The volumes response contains a `Storage` root with a `persistent` user volume and a `Temporary` root with a `scratch` user volume. It does not assert their permissions or contents. |
+| `fileservice.upload` | [test_api.py](test_api.py) → `TestApi.test_fileservice_upload_file` | PUT of a unique file under the user's persistent volume returns HTTP 200; GET returns HTTP 200 and exactly the uploaded text. |
+| `fileservice.tree` | [test_api.py](test_api.py) → `TestApi.test_fileservice_tree` | GET of the persistent volume's JSON tree returns HTTP 200 with root name `persistent`. It does not check child entries. |
+| `racm.user` | [test_api.py](test_api.py) → `TestApi.test_racm_user` | The current-user endpoint returns HTTP 200, the fixture username and visibility `PUBLIC`. |
+| `racm.create-group` | [test_api.py](test_api.py) → `TestApi.test_racm_create_group` | Creating a uniquely named group returns HTTP 200; it appears in collaborations with exactly one member, the test user with role `OWNER`. |
+| `racm.public-privacy` | [test_api.py](test_api.py) → `TestApi.test_racm_public_no_info_leak` | Every group returned by `/racm/ugm/rest/users/public` has no `owner` or `description` fields and has empty `memberUsers` and `memberGroups` lists. This request is authenticated; an empty groups list also satisfies these assertions. |
+| `identity.public-privacy` | [test_api.py](test_api.py) → `TestApi.test_login_portal_public_user_endpoints_no_info_leak` | Unauthenticated username lookup, user-ID lookup and the proxied Keystone user endpoint omit `email` or return it as an empty string for the fixture user. It checks email only, not every personal field. |
+| `identity.validate` | [test_api.py](test_api.py) → `TestApi.test_token_validation` | Token validation returns the fixture username/email and a nonempty string `user_id`. It does not compare that ID to the broker's recorded ID. |
+| `compute.create-container` | [test_api.py](test_api.py) → `TestApi.test_compute_create_container` | An accessible domain and image exist; requesting a `NOTEBOOK` container without volume mounts returns HTTP 200 and an integer container ID. It does not wait for readiness, execute code or test domain isolation. |
+| `identity.logout` | [test_logout.py](test_logout.py) → `TestLogout.test_logout` | Logout using an isolated fixture's cookie returns HTTP 302 with exactly the login-portal login URL as its Location, without following redirects. |
+| `identity.revoked-token` | [test_logout.py](test_logout.py) → `TestLogout.test_post_logout_token` | After that logout, GET `/racm/resources` with the same token returns HTTP 401. It does not test revocation at every service. |
+| `identity.lifecycle` | [test_register.py](test_register.py) → `TestRegister.test_account_lifecycle` | The detailed creation/deletion checks below pass for a dedicated broker-owned identity. |
+
+### Account lifecycle claims
+
+`identity.lifecycle` is the dashboard's **Run account lifecycle** action and is
+also included in the full suite. It requires RACM cleanup enabled and normal
+registration without approval/email verification. It checks:
+
+1. Registration returns HTTP 302 without following redirects and a nonempty
+   session cookie; the broker records the identity's ownership.
+2. Authenticated RACM current-user lookup returns HTTP 200 and the reserved username.
+3. Before deletion, the broker confirms the recorded Keystone user and project
+   exist, and SQL inspection reports a deletable RACM profile with at least one
+   public-group membership.
+4. Releasing this account scope reports `deleted`.
+5. A subsequent broker state query confirms the exact recorded Keystone user and
+   project IDs are absent and SQL inspection reports the RACM user profile absent
+   (including a check against conflicting reuse of its username).
+
+The post-delete query uses administrator access and SQL inspection, rather than
+using the deleted user's session against RACM and potentially recreating its
+profile. A cleanup hook repeats account release even after an assertion failure.
+That repeat must succeed, but there is no separate state query after the repeat.
+The test does not independently query every RACM membership/base-entity row after
+removal, assert token revocation, or prove removal of audit history or unrelated
+application data.
+
+### Cleanup claims and limits
+
+File, group and container tests register cleanup hooks before assertions where
+possible. The hooks run on ordinary test failures; forced termination can prevent
+them. Their success criteria are narrower than the lifecycle test's independent
+post-delete checks:
+
+- File deletion accepts HTTP 200, 204 or 404, without a follow-up GET.
+- Group cleanup discovers the unique name, verifies the fixture user is an owner,
+  and accepts DELETE HTTP 200, 204 or 404; an already absent group is accepted.
+  There is no follow-up absence query after DELETE.
+- Container cleanup accepts a validated same-origin redirect from the ownership-
+  checked deletion endpoint. It does not poll for container disappearance.
+- The runner releases broker account reservations after execution. Cleanup errors
+  affect the run outcome; unexpected RACM references can block account cleanup.
+  A passing individual test is not, by itself, a claim that the entire run left
+  no persistent state. Inspect the report's overall outcome and cleanup status.
+
+The fake-API checks in `runner_checks/` and Java test-service tests validate runner,
+broker and harness behavior separately; they are not additional live-deployment
+test IDs. See [Focused checks](#focused-checks).
+
 ## Service and test-data dependencies
 
 The dependency maps live in separate documents so the graphs and lifecycle
@@ -48,7 +124,9 @@ has three layers: RACM users/groups, NFS-backed fileservice volumes and known
 content, and two compute domains on the deployment's existing Kubernetes cluster
 for testing access separation.
 
-Population and depopulation tooling is not implemented on this branch yet.
+The [managed RACM dataset](toydata/README.md#managed-racm-dataset) supports
+population, inspection and depopulation of users, groups and memberships.
+Fileservice/compute population remains planned.
 Logout and deletion of a Kubernetes Job do not remove application data. In
 particular, deleting a login account does not cascade across RACM, fileservice
 and compute; cleanup must preserve owner access until its dependent operations
