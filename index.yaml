@@ -2,6 +2,15 @@ apiVersion: v1
 entries:
   sciserver:
   - apiVersion: v1
+    appVersion: v3.2.1
+    created: "2026-12-02T19:57:18.736598077Z"
+    description: A Helm chart for SciServer
+    digest: e278f446ba36135645b12289c58668cf44d38309208c439fbe93c79becb2e3e9
+    name: sciserver
+    urls:
+    - sciserver-3.2.1.tgz
+    version: 3.2.1
+  - apiVersion: v1
     appVersion: v3.2.0
     created: "2026-11-16T15:59:49.931633643Z"
     description: A Helm chart for SciServer
@@ -136,4 +145,4 @@ entries:
     urls:
     - sciserver-0.0.0-pr-40.tgz
     version: 0.0.0-pr-40
-generated: "2026-11-16T15:59:49.931699099Z"
+generated: "2026-12-02T19:57:18.736685686Z"
