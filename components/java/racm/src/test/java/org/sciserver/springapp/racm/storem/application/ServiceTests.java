@@ -65,7 +65,7 @@ public class ServiceTests {
 		RegistrationInvalidException thrown = assertThrows(RegistrationInvalidException.class,
 				() -> manager.registerFileService(null, newFileService));
 
-		assertThat(thrown.getMessage(), is("File service must be a valid https URL."));
+		assertThat(thrown.getMessage(), is("File service must have a valid URL."));
 	}
 
 	@Test
@@ -76,6 +76,6 @@ public class ServiceTests {
 		RegistrationInvalidException thrown = assertThrows(RegistrationInvalidException.class,
 				() -> manager.registerFileService(null, newFileService));
 
-		assertThat(thrown.getMessage(), is("File service must be a valid https URL."));
+		assertThat(thrown.getMessage(), is("File service must have a valid URL."));
 	}
 }
