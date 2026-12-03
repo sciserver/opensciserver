@@ -51,10 +51,10 @@ public class Utilities {
     }
 
     public static void retryContainerAction(int retries, long delay,
-            ExecutableContainer container, ContainerAction a) throws Exception {
+            ExecutableContainer container, ContainerAction a, String token) throws Exception {
         while (true) {
             try {
-                a.execute(container);
+                a.execute(container, token);
                 return;
             } catch (Exception e) {
                 if (--retries <= 0) {
