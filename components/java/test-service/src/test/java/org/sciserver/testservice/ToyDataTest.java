@@ -60,7 +60,7 @@ class ToyDataTest {
                 .withProperty("test.racm-cleanup-enabled", "true")
                 .withProperty("test.racm-jdbc-url", "jdbc:sqlserver://unused")
                 .withProperty("test.racm-jdbc-user", "admin").withProperty("test.racm-jdbc-password", "secret"));
-        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper);
+        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, mock(ToyFileservice.class));
         spec = mapper.readTree("{\"name\":\"basic\",\"users\":[\"alice\",\"bob\"],"
                 + "\"groups\":[{\"name\":\"team\",\"owner\":\"alice\",\"members\":[\"bob\"]}]}");
         when(access.require("admin")).thenReturn("administrator");
@@ -151,7 +151,7 @@ class ToyDataTest {
         final JsonNode credentials = data.credentials("admin").getBody();
         assertEquals(2, credentials.size());
         assertNotEquals(credentials.get(0).path("password"), credentials.get(1).path("password"));
-        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper);
+        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, mock(ToyFileservice.class));
         data.populate("admin", spec);
         assertEquals(credentials, data.credentials("admin").getBody());
         verify(api, times(2)).register(any());
@@ -283,6 +283,19 @@ class ToyDataTest {
         JsonNode credentials = data.credentials("admin").getBody();
         data.populate("admin", spec);
         assertEquals(credentials, data.credentials("admin").getBody());
+    }
+
+    @Test
+    void identitiesCannotBeDepopulatedBeforeStorageIsRemoved() throws Exception {
+        data.populate("admin", spec);
+        ObjectNode recorded = (ObjectNode) mapper.readTree(java.util.Base64.getDecoder()
+                .decode(secret.at("/data/state.json").asText()));
+        recorded.putObject("storage").put("state", "active");
+        ((ObjectNode) secret.path("data")).put("state.json", java.util.Base64.getEncoder()
+                .encodeToString(recorded.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThrows(ResponseStatusException.class, () -> data.depopulate("admin"));
+        verify(accounts, never()).delete(anyString(), any());
+        verify(api, never()).racm(anyString(), eq("DELETE"), anyString(), any());
     }
 
     @Test

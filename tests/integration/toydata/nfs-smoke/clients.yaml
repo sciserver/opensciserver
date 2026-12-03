@@ -1,0 +1,187 @@
+# Render ONLY ${NFS_SERVER_IP} before applying; see README.md.
+# Fixed names deliberately retain results until explicitly deleted.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: toy-nfs-client-a
+  namespace: sciserver-nfs-smoke
+  labels:
+    app: toy-nfs-client
+    client: a
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 300
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: roundtrip
+      image: busybox:1.37.0
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          trap 'echo "FAIL client A at line $LINENO" >&2' EXIT
+          umask 027
+          test "$(id -u):$(id -g)" = '1000:1000'
+          # Reject old handshakes: reruns require the documented server reset.
+          test -z "$(ls -A /share)"
+          mkdir /share/smoke-run
+          printf '%s\n' 'hello-from-a' > /share/smoke-run/value.tmp
+          mv /share/smoke-run/value.tmp /share/smoke-run/value
+          test "$(stat -c '%u:%g:%a' /share/smoke-run/value)" = '1000:1000:640'
+          touch /share/smoke-run/ready-a
+          for i in $(seq 1 120); do
+            if test -f /share/smoke-run/ready-b; then
+              test "$(cat /share/smoke-run/value)" = 'hello-from-b'
+              test "$(stat -c '%u:%g:%a' /share/smoke-run/value)" = '1000:1000:640'
+              touch /share/smoke-run/verified-a
+              echo 'PASS client A: fresh export, UID/GID/mode, write A -> read B -> write B -> read A'
+              trap - EXIT
+              exit 0
+            fi
+            sleep 1
+          done
+          echo 'Timed out waiting for client B' >&2
+          exit 1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+      volumeMounts:
+        - name: shared
+          mountPath: /share
+  volumes:
+    - name: shared
+      nfs:
+        server: ${NFS_SERVER_IP}
+        path: /toy
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: toy-nfs-client-b
+  namespace: sciserver-nfs-smoke
+  labels:
+    app: toy-nfs-client
+    client: b
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 300
+  automountServiceAccountToken: false
+  # Make cross-node access a requirement, rather than silently testing one node.
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: toy-nfs-client
+              client: a
+          topologyKey: kubernetes.io/hostname
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: roundtrip
+      image: busybox:1.37.0
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          trap 'echo "FAIL client B at line $LINENO" >&2' EXIT
+          umask 027
+          for i in $(seq 1 120); do
+            if test -f /share/smoke-run/ready-a; then
+              test "$(cat /share/smoke-run/value)" = 'hello-from-a'
+              test "$(stat -c '%u:%g:%a' /share/smoke-run/value)" = '1000:1000:640'
+              printf '%s\n' 'hello-from-b' > /share/smoke-run/from-b.tmp
+              mv /share/smoke-run/from-b.tmp /share/smoke-run/value
+              touch /share/smoke-run/ready-b
+              for j in $(seq 1 120); do
+                if test -f /share/smoke-run/verified-a; then
+                  echo 'PASS client B: read A, replace shared file, A verified update'
+                  trap - EXIT
+                  exit 0
+                fi
+                sleep 1
+              done
+              echo 'Timed out waiting for client A verification' >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          echo 'Timed out waiting for client A' >&2
+          exit 1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+      volumeMounts:
+        - name: shared
+          mountPath: /share
+    - name: readonly-check
+      image: busybox:1.37.0
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          trap 'echo "FAIL read-only check at line $LINENO" >&2' EXIT
+          for i in $(seq 1 120); do
+            if test -f /share/smoke-run/ready-a; then
+              case "$(cat /share/smoke-run/value)" in
+                hello-from-a|hello-from-b) ;;
+                *) echo 'Unexpected shared contents' >&2; exit 1 ;;
+              esac
+              if touch /share/read-only-must-not-create 2>/dev/null; then
+                echo 'Read-only mount incorrectly allowed a write' >&2
+                exit 1
+              fi
+              echo 'PASS read-only mount: shared read succeeds, write fails as UID 1000'
+              trap - EXIT
+              exit 0
+            fi
+            sleep 1
+          done
+          echo 'Timed out waiting for shared contents' >&2
+          exit 1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+      volumeMounts:
+        - name: shared
+          mountPath: /share
+          readOnly: true
+  volumes:
+    - name: shared
+      nfs:
+        server: ${NFS_SERVER_IP}
+        path: /toy

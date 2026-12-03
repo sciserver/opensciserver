@@ -71,6 +71,22 @@ class RacmProfilesTest {
     }
 
     @Test
+    void toyFileserviceInspectionRequiresExactMarkerEndpointAndCapability() throws Exception {
+        sql("CREATE TABLE dbo.t_ResourceContext (ID BIGINT PRIMARY KEY, uuid VARCHAR(128))");
+        sql("CREATE TABLE dbo.t_FileService (ID BIGINT PRIMARY KEY, description VARCHAR(128),"
+                + " apiEndpoint VARCHAR(128), serviceToken VARCHAR(128), resourceContextId BIGINT)");
+        assertEquals(0, profiles.toyFileservice("identifier", "marker", "http://example.test/toy", "capability"));
+        sql("INSERT INTO dbo.t_ResourceContext VALUES (20, 'identifier')");
+        sql("INSERT INTO dbo.t_FileService VALUES (10, 'marker', 'http://example.test/toy', 'capability', 20)");
+        assertEquals(10, profiles.toyFileservice("identifier", "marker", "http://example.test/toy", "capability"));
+        assertThrows(ResponseStatusException.class,
+                () -> profiles.toyFileservice("identifier", "marker", "http://example.test/toy", "wrong"));
+        assertThrows(ResponseStatusException.class,
+                () -> profiles.toyFileservice("identifier", "wrong marker", "http://example.test/toy", "capability"));
+        assertEquals(1, count("t_FileService"));
+    }
+
+    @Test
     void toyGroupInspectionUsesExactIdentityAndReadsMembershipWithoutMutation() throws Exception {
         final String name = "test_group_0123456789abcdef0123456789abcdef";
         sql("ALTER TABLE dbo.t_UserGroup ADD description VARCHAR(128)");

@@ -26,4 +26,5 @@ bootJar { archiveFileName = 'test-service.jar' }
 processResources {
     from('../../../tests/integration/contract/report.schema.json')
     from('../../../tests/integration/toydata/dataset.json')
+    from('../../../tests/integration/toydata/fileservice/resources.json') { rename { 'toy-fileservice.json' } }
 }

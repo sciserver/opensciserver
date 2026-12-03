@@ -32,14 +32,37 @@ rules:
     verbs: ["create"]
   - apiGroups: [""]
     resources: ["secrets"]
-    resourceNames: ["{{ $name | trunc 40 | trimSuffix "-" }}-toy-data"]
+    resourceNames:
+      - "{{ $name | trunc 40 | trimSuffix "-" }}-toy-data"
+      - "{{ $name | trunc 40 | trimSuffix "-" }}-toy-config"
     verbs: ["get", "update", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["create"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames:
+      - "{{ $name | trunc 40 | trimSuffix "-" }}-toy-nfs"
+      - "{{ $name | trunc 40 | trimSuffix "-" }}-toy-fs"
+    verbs: ["get", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames:
+      - "{{ $name | trunc 40 | trimSuffix "-" }}-toy-nfs"
+      - "{{ $name | trunc 40 | trimSuffix "-" }}-toy-fs"
+    verbs: ["get", "delete"]
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["pods/log"]
     verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -115,6 +138,16 @@ spec:
                 secretKeyRef:
                   name: {{ $secretName }}
                   key: signing-key
+            - name: TEST_TOY_NFS_IMAGE
+              value: {{ .Values.testService.toyNfsImage | quote }}
+            - name: TEST_TOY_FILESERVICE_IMAGE
+              value: "{{ .Values.fileservice.image.repository }}:{{ .Values.fileservice.image.tag }}"
+            - name: TEST_TOY_LOG_HOST
+              value: {{ include "sciserver.rabbitmq_host" . | quote }}
+            - name: TEST_TOY_LOG_EXCHANGE
+              value: {{ .Values.logging.rabbitmq.exchange | quote }}
+            - name: TEST_TOY_LOG_QUEUE
+              value: {{ .Values.logging.rabbitmq.queuename | quote }}
             - name: TEST_HARNESS_IMAGE
               value: "{{ .Values.testService.runnerImage.repository }}:{{ .Values.testService.runnerImage.tag }}"
             - name: TEST_HARNESS_BROKER_URL
@@ -196,6 +229,13 @@ spec:
     - host: {{ .Values.baseDomain }}
       http:
         paths:
+          - path: /{{ include "sciserver.prefix" . }}toy-fileservice
+            pathType: Prefix
+            backend:
+              service:
+                name: "{{ $name | trunc 40 | trimSuffix "-" }}-toy-fs"
+                port:
+                  number: 80
           - path: /{{ include "sciserver.prefix" . }}test-service
             pathType: Prefix
             backend:

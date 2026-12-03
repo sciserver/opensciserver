@@ -1,0 +1,156 @@
+# Standalone experiment; no SciServer services, credentials or persistent volumes.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sciserver-nfs-smoke
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toy-nfs-config
+  namespace: sciserver-nfs-smoke
+data:
+  ganesha.conf: |
+    NFS_CORE_PARAM {
+        Protocols = 4;
+        Enable_UDP = false;
+        Enable_NLM = false;
+    }
+    NFS_KRB5 {
+        Active_krb5 = false;
+    }
+    NFSv4 {
+        RecoveryBackend = fs;
+        RecoveryRoot = /export;
+        # Disposable experiment: deliberately no recovery of previous clients.
+        Graceless = true;
+        Only_Numeric_Owners = true;
+    }
+    EXPORT {
+        Export_Id = 1;
+        Path = /export/data;
+        Pseudo = /toy;
+        Access_Type = RW;
+        Protocols = 4;
+        Transports = TCP;
+        SecType = sys;
+        Squash = root_squash;
+        FSAL {
+            Name = VFS;
+        }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: toy-nfs
+  namespace: sciserver-nfs-smoke
+spec:
+  selector:
+    app: toy-nfs
+  ports:
+    - name: nfs
+      port: 2049
+      targetPort: nfs
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toy-nfs
+  namespace: sciserver-nfs-smoke
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: toy-nfs
+  template:
+    metadata:
+      labels:
+        app: toy-nfs
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: prepare-export
+          image: busybox:1.37.0
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              mkdir -p /export/data
+              chown 1000:1000 /export/data
+              chmod 2775 /export/data
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "FOWNER"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          volumeMounts:
+            - name: export
+              mountPath: /export
+      containers:
+        - name: ganesha
+          # Upstream deploy/base/Dockerfile builds this case-sensitive tag.
+          image: ghcr.io/kubernetes-sigs/nfs-ganesha:V6.5
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              rpcbind -w
+              exec /usr/local/bin/ganesha.nfsd -F -L /dev/stdout \
+                -p /tmp/ganesha.pid -f /etc/ganesha/ganesha.conf
+          securityContext:
+            allowPrivilegeEscalation: false
+            # Matches the additional capabilities in SIG Storage's example.
+            # Retain normal root-container capabilities for UID/GID impersonation.
+            capabilities:
+              add: ["DAC_READ_SEARCH", "SYS_RESOURCE"]
+          ports:
+            - name: nfs
+              containerPort: 2049
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: nfs
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: nfs
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+              ephemeral-storage: 512Mi
+          volumeMounts:
+            - name: export
+              mountPath: /export
+            - name: config
+              mountPath: /etc/ganesha
+              readOnly: true
+      volumes:
+        - name: export
+          # Disk-backed local storage; FSAL VFS needs filesystem file-handle support.
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: config
+          configMap:
+            name: toy-nfs-config

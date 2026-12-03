@@ -8,7 +8,7 @@
     <p v-if="exists">The declaration is fixed until teardown completes. Populate reuses credentials and checks existing resources.</p>
     <button class="btn btn-primary" :disabled="busy || !declaration" @click="populate">Populate</button>
     <button class="btn btn-default" :disabled="busy" @click="refresh">Inspect / refresh</button>
-    <button class="btn btn-danger" :disabled="busy || !exists" @click="teardown">Depopulate</button>
+    <button class="btn btn-danger" :disabled="busy || !exists || storage.state !== 'absent'" @click="teardown">Depopulate</button>
     <button class="btn btn-default" :disabled="busy || !exists" @click="reveal">Reveal credentials</button>
     <button v-if="credentials" class="btn btn-default" @click="credentials = null">Hide credentials</button>
     <p v-if="busy">Working. If the request times out, inspect before retrying; saved ownership records are retained.</p>
@@ -17,6 +17,27 @@
       <thead><tr><th>Logical user</th><th>Username</th><th>Password</th></tr></thead>
       <tbody><tr v-for="user in credentials" :key="user.name"><td>{{ user.name }}</td><td>{{ user.username }}</td><td><code>{{ user.password }}</code></td></tr></tbody>
     </table>
+    <section v-if="exists">
+      <h4>Toy fileservice and ephemeral NFS storage</h4>
+      <p>Deploy a separate fileservice using disposable storage. Removing it deletes its RACM registrations and all toy files.</p>
+      <p>Client nodes need host-side NFS tools (Ubuntu: nfs-common). Startup failures appear below.</p>
+      <p>Storage state: <strong>{{ storage.state }}</strong></p>
+      <p v-if="storage.message" class="alert alert-warning">{{ storage.message }}</p>
+      <p v-if="storage.state === 'reset-required'" class="alert alert-warning">
+        The NFS pod was replaced. Remove and redeploy toy storage to reset its registrations and contents.
+      </p>
+      <button class="btn btn-primary" :disabled="busy || dataset.state !== 'ready' || storage.operation === 'removing'"
+              @click="deployStorage">Deploy / resume toy fileservice</button>
+      <button class="btn btn-danger" :disabled="busy || storage.state === 'absent'" @click="removeStorage">
+        Remove toy fileservice and storage
+      </button>
+      <button class="btn btn-default" :disabled="busy" @click="refresh">Refresh status</button>
+      <p v-if="storage.endpoint">Endpoint: <code>{{ storage.endpoint }}</code></p>
+      <p v-if="storage.state !== 'absent'">Remove storage before depopulating the identity dataset.</p>
+      <details v-if="storage.state !== 'absent'">
+        <summary>Deployment and pod diagnostics</summary><pre>{{ storage }}</pre>
+      </details>
+    </section>
     <template v-if="exists">
       <h4>Users: recorded state, observed presence and cleanup blockers</h4>
       <pre>{{ dataset.users }}</pre>
@@ -36,8 +57,11 @@ import axios from 'axios';
 
 export default {
   name: 'TestData',
-  data: () => ({ declaration: '', dataset: null, credentials: null, error: '', busy: false, alive: true, journalVisible: false }),
-  computed: { exists() { return this.dataset && this.dataset.state !== 'absent'; } },
+  data: () => ({ declaration: '', dataset: null, credentials: null, error: '', busy: false, alive: true, journalVisible: false, storageTimer: null }),
+  computed: {
+    exists() { return this.dataset && this.dataset.state !== 'absent'; },
+    storage() { return (this.dataset && this.dataset.storage) || { state: 'absent' }; },
+  },
   async mounted() {
     try {
       const definition = await this.request('get', '/definition');
@@ -46,7 +70,7 @@ export default {
       await this.inspect();
     } catch (error) { if (this.alive) this.error = this.explain(error); }
   },
-  beforeDestroy() { this.alive = false; this.credentials = null; },
+  beforeDestroy() { this.alive = false; this.credentials = null; clearTimeout(this.storageTimer); },
   methods: {
     async request(method, suffix = '', data) {
       if (!/^\/(?!\/)(?:[^?#]*\/)?dashboard\/?$/.test(DASHBOARD_CONTEXT_PATH)) throw new Error('Invalid dashboard path');
@@ -77,8 +101,10 @@ export default {
       if (!this.alive) return;
       this.dataset = dataset;
       if (dataset.spec) this.declaration = JSON.stringify(dataset.spec, null, 2);
+      this.scheduleStorage(dataset.storage);
     },
     async perform(method, suffix, data) {
+      clearTimeout(this.storageTimer);
       this.busy = true;
       this.error = '';
       this.credentials = null;
@@ -91,6 +117,28 @@ export default {
           try { await this.inspect(); } catch (ignored) { /* Retain the original operation error. */ }
         }
       } finally { if (this.alive) this.busy = false; }
+    },
+    scheduleStorage(storage) {
+      clearTimeout(this.storageTimer);
+      if (!this.alive || !storage) return;
+      if (storage.operation === 'removing' || storage.state === 'removing') {
+        this.storageTimer = setTimeout(() => this.perform('delete', '/storage'), 5000);
+      } else if (storage.state === 'provisioning') {
+        this.storageTimer = setTimeout(() => this.pollStorage(), 5000);
+      }
+    },
+    async pollStorage() {
+      try {
+        const storage = await this.request('get', '/storage');
+        if (!this.alive) return;
+        this.dataset = Object.assign({}, this.dataset, { storage });
+        this.scheduleStorage(storage);
+      } catch (error) { if (this.alive) this.error = this.explain(error); }
+    },
+    async deployStorage() { await this.perform('post', '/storage'); },
+    async removeStorage() {
+      if (!window.confirm('Remove the toy fileservice, its volume registrations and all ephemeral toy files?')) return;
+      await this.perform('delete', '/storage');
     },
     async populate() {
       let spec;

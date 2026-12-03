@@ -12,6 +12,11 @@ public class Settings {
     final String racmJdbcUrl;
     final String racmJdbcUser;
     final String racmJdbcPassword;
+    final String toyFileserviceImage;
+    final String toyNfsImage;
+    final String toyLogHost;
+    final String toyLogExchange;
+    final String toyLogQueue;
     final String harnessImage;
     final String harnessBrokerUrl;
     final String harnessPullSecret;
@@ -41,6 +46,11 @@ public class Settings {
                 || racmJdbcUser.isBlank() || racmJdbcPassword.isBlank())) {
             throw new IllegalArgumentException("RACM cleanup requires SQL Server connection credentials");
         }
+        toyFileserviceImage = env.getProperty("test.toy-fileservice-image", "");
+        toyNfsImage = env.getProperty("test.toy-nfs-image", "ghcr.io/kubernetes-sigs/nfs-ganesha:V6.5");
+        toyLogHost = env.getProperty("test.toy-log-host", "");
+        toyLogExchange = env.getProperty("test.toy-log-exchange", "");
+        toyLogQueue = env.getProperty("test.toy-log-queue", "");
         harnessImage = env.getProperty("test.harness-image", "");
         harnessBrokerUrl = env.getProperty("test.harness-broker-url", "").replaceAll("/+$", "");
         harnessPullSecret = env.getProperty("test.harness-pull-secret", "");

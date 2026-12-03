@@ -56,6 +56,32 @@ public class RacmProfiles {
         }
     }
 
+    /** Verify registration ownership using both generated marker and service capability; never expose the token. */
+    public long toyFileservice(String identifier, String marker, String endpoint, String token) {
+        if (!settings.racmCleanupEnabled) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "RACM inspection must be configured");
+        }
+        try (Connection connection = connections.open();
+                PreparedStatement query = statement(connection,
+                        "SELECT fs.ID, fs.description, fs.apiEndpoint, fs.serviceToken FROM dbo.t_FileService fs"
+                        + " JOIN dbo.t_ResourceContext rc ON rc.ID = fs.resourceContextId WHERE rc.uuid = ?",
+                        identifier);
+                ResultSet rows = query.executeQuery()) {
+            if (!rows.next()) {
+                return 0;
+            }
+            long id = rows.getLong("ID");
+            if (!marker.equals(rows.getString("description")) || !endpoint.equals(rows.getString("apiEndpoint"))
+                    || !token.equals(rows.getString("serviceToken")) || rows.next()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Toy fileservice ownership changed");
+            }
+            return id;
+        } catch (SQLException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Toy fileservice SQL inspection unavailable");
+        }
+    }
+
     /** Read exact toy-group ownership and memberships without creating a user session/profile. */
     public Map<String, Object> toyGroup(String name, long id) {
         if (!settings.racmCleanupEnabled || !name.matches("test_group_[a-f0-9]{32}")) {

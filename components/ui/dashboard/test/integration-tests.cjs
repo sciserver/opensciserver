@@ -49,6 +49,7 @@ checks.push((async () => {
   const calls = [];
   const sandbox = {
     module: { exports: {} }, DASHBOARD_CONTEXT_PATH: '/test/dashboard/',
+    setTimeout, clearTimeout,
     transport: async request => { calls.push(request); return { data: { state: 'absent' } }; },
   };
   vm.runInNewContext(parsedData.script.content.replace("import axios from 'axios';", 'const axios = transport;')
@@ -56,6 +57,7 @@ checks.push((async () => {
   const component = sandbox.module.exports;
   const context = { $store: { state: { token: 'current-admin' } }, alive: true, credentials: ['old-secret'] };
   context.request = component.methods.request.bind(context);
+  context.scheduleStorage = component.methods.scheduleStorage.bind(context);
   await component.methods.inspect.call(context);
   assert.strictEqual(context.credentials, null, 'Refreshing hides revealed credentials');
   assert.strictEqual(calls[0].url, '/test/test-service/api/test-data');
@@ -77,6 +79,18 @@ checks.push((async () => {
   assert.strictEqual(context.credentials, null, 'Leaving the pane ignores in-flight credential responses');
   sandbox.DASHBOARD_CONTEXT_PATH = '//foreign.example/dashboard';
   await assert.rejects(component.methods.request.call(context, 'get'));
+  const storageCalls = [];
+  context.perform = async (method, suffix) => { storageCalls.push({ method, suffix }); };
+  sandbox.window = { confirm: () => true };
+  await component.methods.deployStorage.call(context);
+  await component.methods.removeStorage.call(context);
+  assert.strictEqual(storageCalls[0].method, 'post');
+  assert.strictEqual(storageCalls[0].suffix, '/storage');
+  assert.strictEqual(storageCalls[1].method, 'delete');
+  assert.strictEqual(storageCalls[1].suffix, '/storage');
+  sandbox.window.confirm = () => false;
+  await component.methods.removeStorage.call(context);
+  assert.strictEqual(storageCalls.length, 2, 'Declining storage removal must not issue a request');
   console.log('Test Data template, admin header, credential reveal/hiding and stale response checks passed.');
 })());
 

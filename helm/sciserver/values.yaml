@@ -671,6 +671,7 @@ testService:
     repository: <<<IMAGE_REPO>>>/integration-tests
     tag: <<<VTAG>>>
   harnessDeadlineSeconds: 600
+  toyNfsImage: ghcr.io/kubernetes-sigs/nfs-ganesha:V6.5
   racmCleanup:
     # Opt-in direct SQL cleanup of broker-owned profiles with no unexpected references.
     enabled: true

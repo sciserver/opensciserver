@@ -35,10 +35,12 @@ public class ToyData {
     private final ToyDataApi api;
     private final RacmProfiles profiles;
     private final ObjectMapper mapper;
+    private final ToyFileservice fileservice;
 
     /** Share existing ownership, authorization and bounded API adapters. */
     public ToyData(Settings settings, Kubernetes kube, AdminAccess access,
-            AccountProvider accounts, ToyDataApi api, RacmProfiles profiles, ObjectMapper mapper) {
+            AccountProvider accounts, ToyDataApi api, RacmProfiles profiles, ObjectMapper mapper,
+            ToyFileservice fileservice) {
         this.settings = settings;
         this.kube = kube;
         this.access = access;
@@ -46,6 +48,7 @@ public class ToyData {
         this.api = api;
         this.profiles = profiles;
         this.mapper = mapper;
+        this.fileservice = fileservice;
     }
 
     /** Match the broker's password construction and the unchanged login portal's policy. */
@@ -186,6 +189,12 @@ public class ToyData {
             return reply(mapper.createObjectNode().put("state", "absent"));
         }
         ObjectNode result = mapper.createObjectNode().put("state", state.path("state").asText());
+        try {
+            result.set("storage", fileservice.inspect(state, this::save));
+        } catch (ResponseStatusException exception) {
+            result.set("storage", mapper.createObjectNode().put("state", "blocked")
+                    .put("message", exception.getReason()));
+        }
         result.set("spec", state.path("spec"));
         result.set("operations", state.path("operations"));
         ArrayNode users = result.putArray("users");
@@ -269,6 +278,60 @@ public class ToyData {
             throw conflict("Population incomplete; ownership and credentials retained. Inspect and retry.");
         }
         return reply(mapper.createObjectNode().put("state", "ready"));
+    }
+
+    /** Poll storage without repeatedly inspecting every account. */
+    @GetMapping("/storage")
+    public synchronized ResponseEntity<JsonNode> inspectStorage(
+            @RequestHeader(value = "X-Auth-Token", required = false) String token) {
+        access.require(token);
+        ObjectNode state = load();
+        return reply(state == null ? mapper.createObjectNode().put("state", "absent")
+                : fileservice.inspect(state, this::save));
+    }
+
+    /** Deploy only this dataset's fileservice/NFS resources; callers cannot choose images or namespace. */
+    @PostMapping("/storage")
+    public synchronized ResponseEntity<JsonNode> deployStorage(
+            @RequestHeader(value = "X-Auth-Token", required = false) String token) {
+        access.require(token);
+        configured();
+        ObjectNode state = load();
+        if (state == null || !"ready".equals(state.path("state").asText())) {
+            throw conflict("Populate the identity dataset before deploying toy fileservice");
+        }
+        try {
+            journal(state, "fileservice", state.path("spec").path("name").asText(),
+                    "deploy intent; unwind=removeStorage");
+            JsonNode result = fileservice.deploy(state, token, this::save);
+            journal(state, "fileservice", state.path("spec").path("name").asText(), "deployment requested");
+            return reply(result);
+        } catch (ResponseStatusException exception) {
+            journal(state, "fileservice", state.path("spec").path("name").asText(),
+                    "blocked: " + exception.getReason());
+            throw exception;
+        }
+    }
+
+    /** Resumable removal; the UI retries until pods stop, registration is gone and resources are absent. */
+    @DeleteMapping("/storage")
+    public synchronized ResponseEntity<JsonNode> removeStorage(
+            @RequestHeader(value = "X-Auth-Token", required = false) String token) {
+        access.require(token);
+        configured();
+        ObjectNode state = load();
+        if (state == null) {
+            return reply(mapper.createObjectNode().put("state", "absent"));
+        }
+        try {
+            JsonNode result = fileservice.remove(state, token, this::save);
+            journal(state, "fileservice", state.path("spec").path("name").asText(), result.path("state").asText());
+            return reply(result);
+        } catch (ResponseStatusException exception) {
+            journal(state, "fileservice", state.path("spec").path("name").asText(),
+                    "blocked: " + exception.getReason());
+            throw exception;
+        }
     }
 
     private void populateUser(ObjectNode state, String logical) {
@@ -436,6 +499,9 @@ public class ToyData {
         ObjectNode state = load();
         if (state == null) {
             return reply(mapper.createObjectNode().put("state", "absent"));
+        }
+        if (state.path("storage").isObject()) {
+            throw conflict("Remove toy fileservice and storage before depopulating accounts");
         }
         state.put("state", "depopulating");
         save(state);

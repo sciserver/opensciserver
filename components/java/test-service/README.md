@@ -164,3 +164,19 @@ Rebuild test-service and dashboard-build, and upgrade Helm to grant the narrowly
 scoped dataset Secret permissions. Existing services and runner images do not
 need changes for this feature. Keep a single replica; retain the dataset Secret
 until Depopulate succeeds.
+
+### Toy fileservice deployment
+
+The Test Data pane also deploys/resumes and removes a separate fileservice with
+its own ephemeral NFS server. Namespace-scoped resource ownership, generated
+registration credentials and pod UID reset detection are retained in the dataset
+Secret. Mount failures appear in pod-event diagnostics. Teardown stops the
+fileservice before unregistering it, then removes its Kubernetes resources; user
+teardown is blocked until storage removal completes.
+
+Update Helm plus test-service and dashboard-build to enable the controls and
+permissions. Existing fileservice images are reused through `fileservice.image`;
+`testService.toyNfsImage` selects the pinned public NFS image. See the
+[API, prerequisites and lifecycle contract](../../../tests/integration/toydata/fileservice/README.md).
+This adds deployment/registration only; user-volume contents and sharing tests
+remain follow-up work.

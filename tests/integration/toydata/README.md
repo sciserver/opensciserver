@@ -1,9 +1,17 @@
 # Toy-data dependencies and lifecycle
 
+Standalone storage experiment: [ephemeral Ganesha NFS smoke test](nfs-smoke/README.md),
+with separate server and two-client manifests. Apply it on the test cluster to
+verify the storage backing before integrating its lifecycle into test-service.
+
+Managed storage deployment: [toy fileservice and ephemeral NFS](fileservice/README.md)
+can now be created and removed from the Test Data pane after identity population.
+Dummy file contents, sharing assertions and compute integration remain later steps.
+
 ## Managed RACM dataset
 
-The test-service now implements the accounts/groups/memberships layer. Later
-fileservice/compute population remains planned. The dashboard's **Admin →
+The test-service now implements the accounts/groups/memberships layer. Managed fileservice deployment is described above; file-content and compute population
+remain planned. The dashboard's **Admin →
 Integration Tests → Test Data** tab offers Populate, Inspect, Depopulate and an
 explicit Reveal credentials action. The Tests tab retains the test harness. Existing tests continue using independent
 broker fixtures; they do not automatically consume this dataset yet.
