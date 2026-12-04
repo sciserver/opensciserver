@@ -26,6 +26,42 @@ import org.springframework.web.server.ResponseStatusException;
 /** Protect the grant target and URL prefix when working around the shared client's absolute POST path. */
 class ToyFileserviceApiTest {
     @Test
+    void rootProbeRequiresTheSpecificCreateDenialAndAlwaysUnwindsItsRegistration() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        Settings settings = new Settings(new MockEnvironment().withProperty("test.namespace", "test")
+                .withProperty("test.ledger-image", "image").withProperty("test.base-url", "http://example.test/test")
+                .withProperty("test.racm-url", "http://racm/test/racm")
+                .withProperty("test.broker-signing-key", "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="));
+        RemoteHttp http = mock(RemoteHttp.class);
+        ToyFileserviceApi api = new ToyFileserviceApi(settings, mapper, mock(RACMClient.class), http);
+        ObjectNode storage = mapper.createObjectNode().put("identifier", "owned").put("serviceToken", "private-token");
+        when(http.call(any(), eq("DELETE"), eq("X-Auth-Token"), eq("user"), any(), any(), eq("private-token")))
+                .thenReturn(new RemoteHttp.Reply(404, "{}"));
+        when(http.call(any(), eq("GET"), eq("X-Auth-Token"), eq("user"), any(), any(), eq("private-token")))
+                .thenReturn(new RemoteHttp.Reply(200, "{\"rows\":[]}"));
+        when(http.call(any(), eq("POST"), eq("X-Auth-Token"), eq("user"), anyString(), any(), eq("private-token")))
+                .thenReturn(new RemoteHttp.Reply(403, "{\"error\":\"User is not allowed to create a user volume.\"}"));
+        JsonNode result = api.rootCreateCheck(storage, "test_user_owned", "user", "test_volume_probe_run");
+        org.junit.jupiter.api.Assertions.assertTrue(result.path("denied").asBoolean());
+        assertFalse(result.toString().contains("private-token"));
+        verify(http).call(eq(URI.create("http://racm/test/racm/storem/fileservice/owned/rootVolume/Storage/"
+                + "userVolume/test_user_owned/test_volume_probe_run")), eq("DELETE"), eq("X-Auth-Token"),
+                eq("user"), any(), any(), eq("private-token"));
+        when(http.call(any(), eq("POST"), eq("X-Auth-Token"), eq("user"), anyString(), any(), eq("private-token")))
+                .thenReturn(new RemoteHttp.Reply(403,
+                        "{\"error\":\"User is not allowed to access this API without valid service token.\"}"))
+                .thenReturn(new RemoteHttp.Reply(201, "{}"));
+        assertFalse(api.rootCreateCheck(storage, "test_user_owned", "user", "test_volume_probe_run")
+                .path("denied").asBoolean());
+        assertFalse(api.rootCreateCheck(storage, "test_user_owned", "user", "test_volume_probe_run")
+                .path("denied").asBoolean());
+        when(http.call(any(), eq("DELETE"), eq("X-Auth-Token"), eq("user"), any(), any(), eq("private-token")))
+                .thenReturn(new RemoteHttp.Reply(500, "{}"));
+        assertThrows(ResponseStatusException.class,
+                () -> api.rootCreateCheck(storage, "test_user_owned", "user", "test_volume_probe_run"));
+    }
+
+    @Test
     void permissionsUseContextPreservingUrlOnlyOwnedResourcesAndNeverPublicGrants() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         Settings settings = new Settings(new MockEnvironment().withProperty("test.namespace", "test")

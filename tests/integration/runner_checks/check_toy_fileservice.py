@@ -15,6 +15,33 @@ import test_toy_fileservice as toy
 
 
 class ToyFileserviceChecks(unittest.TestCase):
+    def test_readiness_and_inventory_use_the_public_fileservice_api(self):
+        case = toy.TestToyFileservice()
+        case.users = {'a': {'username': 'test_user_a'}}
+        case.request = Mock(return_value=Mock(status_code=200, json=lambda: {'rootVolumes': [{
+            'name': 'Storage', 'allowedActions': ['create'], 'userVolumes': [{
+                'owner': 'test_user_a', 'name': 'volume', 'allowedActions': ['read', 'write']}]}]}))
+        case.racm = Mock(side_effect=AssertionError('Internal contents API must not be used'))
+        case.test_ready()
+        self.assertEqual(case.inventory('a'), [('Storage', 'test_user_a', 'volume')])
+        self.assertEqual(case.actions('a', 'a', 'volume'), ['read', 'write'])
+        self.assertEqual(case.actions('a', 'a', 'missing'), [])
+        case.racm.assert_not_called()
+        self.assertTrue(all(call.args == ('a', 'GET', 'volumes') for call in case.request.call_args_list))
+
+    def test_root_denial_is_a_fixed_broker_probe_not_a_missing_service_token(self):
+        case = toy.TestToyFileservice()
+        case.users = {'a': {'username': 'test_user_a'}}
+        case.volume = Mock()
+        fake = Mock()
+        fake.request.return_value = {'denied': True, 'httpStatus': 403, 'registrationAbsent': True}
+        with patch.object(toy.testutil, 'BROKER', fake), patch.object(toy.testutil, 'fixtureAccount'):
+            case.test_volume_creation()
+            fake.request.assert_called_once_with('POST', '/toy-root-create-check')
+            fake.request.return_value['denied'] = False
+            with self.assertRaises(AssertionError):
+                case.test_volume_creation()
+
     def test_only_specific_authorization_errors_count_as_denial(self):
         for code, error, expected in (
                 (403, '', True), (500, 'Missing required permissions on volume', True),

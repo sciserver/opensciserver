@@ -67,6 +67,42 @@ public class ToyFileserviceApi {
                                 "containsSharedVolumes", true)))));
     }
 
+    /** Probe exactly one run-owned registration; never hand the fileservice capability to a runner. */
+    JsonNode rootCreateCheck(JsonNode storage, String username, String userToken, String name) {
+        String root = settings.racmUrl + "/storem/fileservice/" + storage.path("identifier").asText()
+                + "/rootVolume/Storage/";
+        String resource = root + "userVolume/" + username + "/" + name;
+        String serviceToken = storage.path("serviceToken").asText();
+        try {
+            RemoteHttp.Reply result;
+            try {
+                result = http.call(URI.create(root + "userVolumes"), "POST", "X-Auth-Token", userToken,
+                        mapper.writeValueAsString(Map.of("name", name, "description", "Run-owned permission probe",
+                                "owner", username, "relativePath", name + "/")), null, serviceToken);
+            } finally {
+                // Also unwind an unexpected success or a lost POST response. No disk paths are created here.
+                RemoteHttp.Reply removed = http.call(URI.create(resource), "DELETE", "X-Auth-Token", userToken,
+                        null, null, serviceToken);
+                if (removed.status != 204 && removed.status != 200 && removed.status != 404) {
+                    throw new IllegalStateException("Probe cleanup failed");
+                }
+                RemoteHttp.Reply actions = http.call(URI.create(resource + "/allowedActions"), "GET",
+                        "X-Auth-Token", userToken, null, null, serviceToken);
+                if (actions.status != 200 || !mapper.readTree(actions.body).path("rows").isArray()
+                        || !mapper.readTree(actions.body).path("rows").isEmpty()) {
+                    throw new IllegalStateException("Probe registration remains");
+                }
+            }
+            boolean denied = result.status == 403 && "User is not allowed to create a user volume."
+                    .equals(mapper.readTree(result.body).path("error").asText());
+            return mapper.createObjectNode().put("denied", denied).put("httpStatus", result.status)
+                    .put("registrationAbsent", true);
+        } catch (Exception exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Toy root-create probe or cleanup failed; inspect the broker account before retry");
+        }
+    }
+
     private int column(JsonNode table, String name) {
         for (int index = 0; index < table.path("columns").size(); index++) {
             if (name.equals(table.path("columns").get(index).asText())) {

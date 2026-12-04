@@ -8,6 +8,10 @@ pod logs. Catalog discovery and dependency previews remain CLI features.
 
 ## Managed toy fileservice suite
 
+Each test row in the dashboard has a **Run test** button; prerequisites are
+included automatically, and the run history identifies the selected test. Suite
+buttons still run all checks in that suite.
+
 The dashboard **Fileservice** panel runs these checks against the managed toy
 fileservice, not the installation's ordinary fileservice. Populate identities and
 deploy toy storage until ready first. A declared group needs an owner, accepted
@@ -22,7 +26,7 @@ can run independently of the other mutating checks.
 | Test ID (`toy-fileservice.` prefix) | Function | Claims |
 | --- | --- | --- |
 | `ready` | `test_ready` | Toy users authenticate; the fixture has group owner/member/outsider; each user has `create` on Storage. |
-| `volume-creation` | `test_volume_creation` | Each toy user creates a private volume; an independent broker user without a root grant receives HTTP 403 from RACM registration. The negative check uses RACM directly to avoid fileservice's lazy directory creation before authorization. |
+| `volume-creation` | `test_volume_creation` | Each toy user creates a private volume; an independent broker user without a root grant receives the specific HTTP 403 create denial from RACM registration. A fixed broker probe supplies the service credential server-side and requires the specific create-permission denial, avoiding lazy directory creation. |
 | `owner-crud` | `test_owner_crud` | Every toy user creates, reads, overwrites and deletes a file in their own volume, checking contents and the directory entry after deletion. |
 | `private-isolation` | `test_private_isolation` | Every other toy user is denied private read/list/create/overwrite/delete; owner contents survive and the forbidden new file is absent. |
 | `group-sharing` | `test_group_sharing` | For each qualifying declared group, a member can perform file CRUD with read/write sharing and a non-member cannot. Read-only sharing permits read/list but denies file creation, overwrite and deletion. |

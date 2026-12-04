@@ -37,6 +37,18 @@ public class ToyDataApi {
         return accounts.login(user.path("username").asText(), user.path("password").asText());
     }
 
+    void logout(String token) {
+        try {
+            RemoteHttp.Reply result = http.call(URI.create(settings.baseUrl + "/login-portal/logout"),
+                    "GET", "Cookie", "portalCookie=" + token, null);
+            if (result.status != 302) {
+                throw new IllegalStateException();
+            }
+        } catch (Exception exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Toy probe session cleanup failed");
+        }
+    }
+
     void register(JsonNode user) {
         String username = user.path("username").asText();
         String password = user.path("password").asText();

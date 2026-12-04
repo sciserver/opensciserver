@@ -9,7 +9,8 @@
       </ul>
       <test-data v-if="tab === 'data'" />
       <div v-show="tab === 'tests'">
-      <p>Tests modify this deployment. Toy-data setup and removal are managed on the Test Data tab.</p>
+      <p>Tests modify this deployment. Toy-data setup and removal are managed on the Test Data tab.
+        Running an individual test automatically includes its prerequisites.</p>
       <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
       <section v-for="suite in suites" :key="suite.id" class="panel panel-default">
         <div class="panel-heading"><h3 class="panel-title">{{ suite.name }}</h3></div>
@@ -20,6 +21,8 @@
               <strong>{{ test.name }}</strong>
               <span v-if="!suite.run" class="label label-default">Planned</span>
               <p>{{ test.description }}</p>
+              <button v-if="suite.run" class="btn btn-default" :disabled="busy"
+                      :aria-label="'Run ' + test.name" @click="start(suite.run, test.id)">Run test</button>
             </li>
           </ul>
           <button v-if="suite.run" class="btn btn-primary" :disabled="busy" @click="start(suite.run)">
@@ -34,7 +37,7 @@
       <button class="btn btn-default" :disabled="busy" @click="refresh">Refresh runs</button>
       <ul>
         <li v-for="run in runs" :key="run.id">
-          <a href="#" @click.prevent="open(run.id)">{{ run.createdAt }} — {{ run.suite }}</a> ({{ run.state }})
+          <a href="#" @click.prevent="open(run.id)">{{ run.createdAt }} — {{ run.test || run.suite }}</a> ({{ run.state }})
         </li>
       </ul>
       <section v-if="current">
@@ -159,11 +162,12 @@ export default {
         if (generation === this.generation) this.error = this.explain(error);
       }
     },
-    async start(suite) {
+    async start(suite, test) {
       this.busy = true;
       const generation = this.generation;
       try {
-        const run = await this.request('post', '', { suite });
+        const selection = test ? { suite, test } : { suite };
+        const run = await this.request('post', '', selection);
         if (generation === this.generation) { this.open(run.id); this.refresh(); }
       } catch (error) {
         if (generation === this.generation) this.error = this.explain(error);

@@ -49,6 +49,8 @@ class ApplicationTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/toy-runs")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/account-broker/12345678-1234-1234-1234-123456789012/toy-root-create-check"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(get("/account-broker/12345678-1234-1234-1234-123456789012/toy-fileservice"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs").header("Authorization", "Bearer reporting-token"))
@@ -70,6 +72,8 @@ class ApplicationTest {
     void brokerFrontDoorRequiresAdminSessionAndFixtureApiRequiresCapability() throws Exception {
         mvc.perform(post("/api/broker/runs")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/toy-runs")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/account-broker/12345678-1234-1234-1234-123456789012/toy-root-create-check"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(get("/account-broker/12345678-1234-1234-1234-123456789012/toy-fileservice"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs").header("Authorization", "Bearer fixture-capability"))

@@ -200,7 +200,7 @@
     {
       "id": "toy-fileservice.volume-creation",
       "name": "Volume creation permissions",
-      "description": "Each toy user can create a private volume; an ungranted account cannot register a volume on the toy root.",
+      "description": "Each toy user can create a private volume; a fixed broker probe verifies the specific root-create denial for an ungranted account without exposing the service token.",
       "dependsOn": [
         "toy-fileservice.ready"
       ],

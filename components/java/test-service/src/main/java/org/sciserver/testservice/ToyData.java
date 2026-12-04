@@ -572,6 +572,18 @@ public class ToyData {
         journal(state, "account", logical, "deleted");
     }
 
+    /** Fixed root-permission probe for a verified broker-owned ordinary account. */
+    synchronized JsonNode rootCreateCheck(String generation, JsonNode lease, String runId) {
+        runnerFixture(generation);
+        String session = api.session(lease);
+        try {
+            return fileservice.rootCreateCheck(load(), lease.path("username").asText(), session,
+                    "test_volume_probe_" + runId.replace("-", ""));
+        } finally {
+            api.logout(session);
+        }
+    }
+
     /** Snapshot only ordinary fixture credentials; never expose service or administrator credentials. */
     synchronized JsonNode runnerFixture(String generation) {
         ObjectNode state = load();

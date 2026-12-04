@@ -76,6 +76,17 @@ public class AccountBrokerController {
                 .body(toy.runnerFixture(broker.toyGeneration(id, authorization)));
     }
 
+    /** Only the leased account and one fixed registration can be used by this probe. */
+    @PostMapping("/account-broker/{id}/toy-root-create-check")
+    public ResponseEntity<JsonNode> rootCreateCheck(@PathVariable String id,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        String generation = broker.toyGeneration(id, authorization);
+        broker.accountState(id, "session", authorization);
+        JsonNode lease = broker.reserve(id, "session", authorization);
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(toy.rootCreateCheck(generation, lease, id));
+    }
+
     @PostMapping("/api/broker/runs")
     public ResponseEntity<JsonNode> create(@RequestHeader(value = "X-Auth-Token", required = false) String token) {
         return ResponseEntity.status(201).header("Cache-Control", "no-store")

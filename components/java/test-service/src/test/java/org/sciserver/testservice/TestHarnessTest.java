@@ -99,6 +99,35 @@ class TestHarnessTest {
     }
 
     @Test
+    void individualSelectionUsesCatalogAndLeavesDependencyExpansionToRunner() {
+        when(toy.runnerFixture(null)).thenReturn(mapper.createObjectNode().put("generation", "generation"));
+        harness.create("admin-session", Map.of("suite", "fileservice", "test", "toy-fileservice.owner-crud"));
+        org.mockito.ArgumentCaptor<JsonNode> manifest = org.mockito.ArgumentCaptor.forClass(JsonNode.class);
+        verify(kube).json(eq("POST"), eq(root), manifest.capture());
+        JsonNode job = manifest.getValue();
+        assertEquals("toy-fileservice.owner-crud", job.at("/metadata/annotations/sciserver-test-selection").asText());
+        JsonNode env = job.at("/spec/template/spec/containers/0/env");
+        assertTrue(env.toString().contains("TEST_IDS"));
+        assertTrue(env.toString().contains("toy-fileservice.owner-crud"));
+        assertFalse(env.toString().contains("TEST_SUITE"));
+        verify(broker).grantToy(id, "generation");
+    }
+
+    @Test
+    void rejectsUnknownOrCrossSuiteTestBeforeCreatingAnyRun() {
+        for (Map<String, String> request : List.of(
+                Map.of("suite", "fileservice", "test", "toy-fileservice.fake"),
+                Map.of("suite", "fileservice", "test", "identity.lifecycle"),
+                Map.of("suite", "account-lifecycle", "test", "toy-fileservice.owner-crud"),
+                Map.of("suite", "full", "test", "identity.lifecycle"))) {
+            assertEquals(400, assertThrows(ResponseStatusException.class,
+                    () -> harness.create("admin-session", request)).getRawStatusCode());
+        }
+        verify(broker, never()).create(any());
+        verify(toy, never()).runnerFixture(any());
+    }
+
+    @Test
     void launchIsFixedAndNeverForwardsAdminCredentials() {
         harness.create("admin-session", Map.of("suite", "account-lifecycle"));
         org.mockito.ArgumentCaptor<JsonNode> manifest = org.mockito.ArgumentCaptor.forClass(JsonNode.class);

@@ -35,6 +35,7 @@ public class TestHarness {
     private final AdminAccess access;
     private final ObjectMapper mapper;
     private final JsonSchema schema;
+    private final List<String> fileserviceTests;
     private final ToyData toy;
 
     /** Share authorization and broker ownership, without forwarding administrator sessions to pods. */
@@ -52,6 +53,13 @@ public class TestHarness {
             }
             schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
                     .getSchema(mapper.readTree(input));
+        }
+        try (java.io.InputStream input = getClass().getResourceAsStream("/catalog.json")) {
+            if (input == null) {
+                throw new IOException("Runner catalog missing");
+            }
+            fileserviceTests = mapper.readTree(input).path("tests").findValuesAsText("id").stream()
+                    .filter(id -> id.startsWith("toy-fileservice.")).toList();
         }
     }
 
@@ -104,6 +112,7 @@ public class TestHarness {
         return mapper.createObjectNode().put("id", job.at("/metadata/labels/sciserver-test-run").asText())
                 .put("createdAt", job.at("/metadata/creationTimestamp").asText())
                 .put("suite", job.at("/metadata/annotations/sciserver-test-suite").asText())
+                .put("test", job.at("/metadata/annotations/sciserver-test-selection").asText())
                 .put("state", job.at("/spec/suspend").asBoolean() ? "cancelling"
                         : terminal(job) ? "finished" : "pending_or_running");
     }
@@ -124,9 +133,13 @@ public class TestHarness {
             @RequestBody Map<String, String> request) {
         final String requester = access.require(token);
         String suite = request.getOrDefault("suite", "account-lifecycle");
-        if (request.size() > 1 || request.keySet().stream().anyMatch(key -> !"suite".equals(key))
-                || suite == null || !List.of("account-lifecycle", "fileservice", "full").contains(suite)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown suite or request field");
+        String selectedTest = request.get("test");
+        if (request.size() > 2 || request.keySet().stream().anyMatch(key -> !List.of("suite", "test").contains(key))
+                || suite == null || !List.of("account-lifecycle", "fileservice", "full").contains(suite)
+                || request.containsKey("test") && (selectedTest == null
+                    || !("account-lifecycle".equals(suite) && "identity.lifecycle".equals(selectedTest)
+                        || "fileservice".equals(suite) && fileserviceTests.contains(selectedTest)))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown suite, test or request field");
         }
         if (settings.harnessImage.isBlank() || (!"full".equals(suite) && !settings.racmCleanupEnabled)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Configure the runner image and RACM cleanup first");
@@ -148,10 +161,12 @@ public class TestHarness {
                 Map.of("name", "SCISERVER_BASE_URL", "value", settings.baseUrl),
                 Map.of("name", "TEST_REPORT_PATH", "value", "/results/report.json"),
                 Map.of("name", "TEST_LOG_REPORT", "value", "true")));
-        if ("account-lifecycle".equals(suite)) {
+        if (selectedTest != null) {
+            env.add(Map.of("name", "TEST_IDS", "value", mapper.createArrayNode().add(selectedTest).toString()));
+        } else if ("account-lifecycle".equals(suite)) {
             env.add(Map.of("name", "TEST_IDS", "value", "[\"identity.lifecycle\"]"));
         }
-        if ("fileservice".equals(suite)) {
+        if ("fileservice".equals(suite) && selectedTest == null) {
             env.add(Map.of("name", "TEST_SUITE", "value", "fileservice"));
         }
         ObjectNode pod = mapper.valueToTree(Map.of("restartPolicy", "Never", "automountServiceAccountToken", false,
@@ -173,7 +188,9 @@ public class TestHarness {
         JsonNode job = mapper.valueToTree(Map.of("apiVersion", "batch/v1", "kind", "Job", "metadata", Map.of(
                 "name", "test-run-" + id, "labels", Map.of("sciserver-test-harness", settings.owner,
                         "sciserver-test-run", id), "annotations", Map.of("sciserver-test-requester", requester,
-                        "sciserver-test-suite", suite)), "spec", Map.of("backoffLimit", 0,
+                        "sciserver-test-suite", suite,
+                        "sciserver-test-selection", selectedTest == null ? "" : selectedTest)),
+                "spec", Map.of("backoffLimit", 0,
                         "activeDeadlineSeconds", settings.harnessDeadline, "template", Map.of("spec", pod))));
         // Ambiguous create failures leave the independent broker record for expiry/reconciliation.
         kube.json("POST", root(), job);

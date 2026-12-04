@@ -37,6 +37,10 @@ public class ToyFileservice {
         }
     }
 
+    JsonNode rootCreateCheck(ObjectNode state, String username, String token, String name) {
+        return api.rootCreateCheck(state.path("storage"), username, token, name);
+    }
+
     private ResponseStatusException conflict(String reason) {
         return new ResponseStatusException(HttpStatus.CONFLICT, reason);
     }

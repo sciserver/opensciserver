@@ -83,10 +83,7 @@ class TestToyFileservice(unittest.TestCase):
         return '/'.join(quote(part, safe='') for part in parts)
 
     def inventory(self, actor):
-        response = self.racm(actor, 'GET', 'storem/fileservice/' + self.fixture['identifier'])
-        if response.status_code == 404:
-            return []
-        self.ok(response)
+        response = self.ok(self.request(actor, 'GET', 'volumes'))
         return [(root['name'], v['owner'], v['name'])
                 for root in response.json()['rootVolumes'] for v in root.get('userVolumes', [])]
 
@@ -145,33 +142,20 @@ class TestToyFileservice(unittest.TestCase):
         for actor in self.users:
             with self.subTest(user=actor):
                 self.volume(actor, actor)
-        # A separate broker account has no explicit toy-root create grant.
-        info = testutil.fixtureAccount('session')
-        label = '__ungranted__'
-        self.users[label] = info
-        self.tokens[label] = info['token']
-        name = self.prefix + '_denied'
-        # Register directly through RACM: a denied fileservice request can create lazy
-        # default directories before checking permission. This avoids that side effect.
-        response = self.racm(label, 'POST', 'storem/fileservice/' + self.fixture['identifier']
-                             + '/rootVolume/Storage/userVolumes', json={
-                                 'name': name, 'description': self.prefix,
-                                 'relativePath': name + '/', 'owner': info['username']})
-        if 200 <= response.status_code < 300:
-            self.addCleanup(self.remove_registration, label, name)
-        self.assertEqual(response.status_code, 403, 'RACM must enforce root create permission')
-
-    def remove_registration(self, actor, name):
-        response = self.racm(actor, 'DELETE', 'storem/fileservice/' + self.fixture['identifier']
-                              + '/rootVolume/Storage/userVolume/' + self.users[actor]['username'] + '/' + name)
-        self.ok(response)
-        self.assertNotIn(('Storage', self.users[actor]['username'], name), self.inventory(actor))
+        # The RACM contents API requires a service token, not just a user session.
+        # A fixed broker probe supplies it server-side for this run-owned account only.
+        testutil.fixtureAccount('session')
+        result = testutil.BROKER.request('POST', '/toy-root-create-check')
+        self.assertIs(result['denied'], True, "RACM must deny the ungranted account's root create operation")
+        self.assertEqual(result['httpStatus'], 403)
+        self.assertIs(result['registrationAbsent'], True, 'Probe must leave no volume registration')
 
     def test_ready(self):
         for actor in self.users:
-            response = self.ok(self.racm(actor, 'GET', 'storem/fileservice/' + self.fixture['identifier']
-                                         + '/rootVolume/Storage/allowedActions'))
-            self.assertIn('create', response.json())
+            with self.subTest(user=actor):
+                roots = self.ok(self.request(actor, 'GET', 'volumes')).json()['rootVolumes']
+                storage = next(root for root in roots if root['name'] == 'Storage')
+                self.assertIn('create', storage['allowedActions'])
 
     def test_owner_crud(self):
         for actor in self.users:
@@ -258,10 +242,13 @@ class TestToyFileservice(unittest.TestCase):
         self.no_crud(self.member, self.owner, volume)
 
     def actions(self, actor, owner, volume):
-        response = self.ok(self.racm(actor, 'GET', 'storem/fileservice/' + self.fixture['identifier']
-                                     + '/rootVolume/Storage/userVolume/' + self.users[owner]['username']
-                                     + '/' + volume + '/allowedActions'))
-        return [row[0] for row in response.json()['rows']]
+        roots = self.ok(self.request(actor, 'GET', 'volumes')).json()['rootVolumes']
+        for root in roots:
+            if root['name'] == 'Storage':
+                for entry in root.get('userVolumes', []):
+                    if entry['owner'] == self.users[owner]['username'] and entry['name'] == volume:
+                        return entry['allowedActions']
+        return []
 
     def remove_group(self, name):
         groups = self.ok(self.racm(self.owner, 'GET', 'ugm/rest/mygroups')).json()

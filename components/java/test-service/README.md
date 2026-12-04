@@ -183,7 +183,8 @@ remain follow-up work.
 
 ### Managed fileservice tests
 
-The harness accepts `{"suite":"fileservice"}` after toy identities and storage
+The harness accepts `{"suite":"fileservice"}` or an individual selection such as
+`{"suite":"fileservice","test":"toy-fileservice.owner-crud"}` after toy identities and storage
 are ready. It grants only that run access to the ordinary toy fixture through
 `GET /account-broker/{id}/toy-fileservice`; credentials are never placed in Job
 specifications or ordinary status responses. An account-only run cannot use this
@@ -194,4 +195,17 @@ not revoke already retrieved toy-user passwords. Treat the fixed runner image as
 trusted, as with the existing admin-only credential reveal.
 
 See the [suite claims and CLI commands](../../../tests/integration/README.md#managed-toy-fileservice-suite).
+Individual fileservice IDs are validated against the packaged runner catalog;
+identity selection accepts `identity.lifecycle`. Dependency expansion remains in
+the runner, and run history records the selected ID.
 The imported `full` run keeps its existing targets and excludes these toy checks.
+
+The fileservice tests use its public `/api/volumes` endpoint for listings and
+allowed actions. RACM's `/storem/fileservice/{id}/...` contents API additionally
+requires the fileservice service token and must not be called directly by a
+runner. The fixed `POST /account-broker/{id}/toy-root-create-check` probe uses that
+token only server-side with the verified run-owned `session` account. It attempts
+one deterministic registration on the managed Storage root, verifies the specific
+root-create denial, and unwinds/verifies absence even if creation unexpectedly
+succeeds or its response is lost. It accepts no URL, username, volume name or
+request body from the caller, and does not create filesystem paths.

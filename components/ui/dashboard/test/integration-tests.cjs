@@ -38,6 +38,18 @@ checks.push((async () => {
   await assert.rejects(component.methods.request.call(context, 'get'));
   assert.strictEqual(calls.length, 1);
 
+  const launch = {
+    generation: 0, request: async (method, suffix, selection) => {
+      assert.strictEqual(selection.suite, 'fileservice');
+      assert.strictEqual(selection.test, 'toy-fileservice.owner-crud');
+      return { id: 'selected-run' };
+    },
+    open: id => assert.strictEqual(id, 'selected-run'), refresh: () => {},
+  };
+  await component.methods.start.call(launch, 'fileservice', 'toy-fileservice.owner-crud');
+  assert.strictEqual(launch.busy, false);
+  assert(source.includes('@click="start(suite.run, test.id)"'));
+
   let complete;
   const stale = {
     generation: 0, current: null,
