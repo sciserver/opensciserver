@@ -180,3 +180,18 @@ permissions. Existing fileservice images are reused through `fileservice.image`;
 [API, prerequisites and lifecycle contract](../../../tests/integration/toydata/fileservice/README.md).
 This adds deployment/registration only; user-volume contents and sharing tests
 remain follow-up work.
+
+### Managed fileservice tests
+
+The harness accepts `{"suite":"fileservice"}` after toy identities and storage
+are ready. It grants only that run access to the ordinary toy fixture through
+`GET /account-broker/{id}/toy-fileservice`; credentials are never placed in Job
+specifications or ordinary status responses. An account-only run cannot use this
+endpoint. Authorization checks the capability, run expiry/open state and the
+explicit storage-generation grant. CLI runners opt in with admin-authorized
+`POST /api/broker/toy-runs`. Grant expiry prevents new fixture retrieval; it does
+not revoke already retrieved toy-user passwords. Treat the fixed runner image as
+trusted, as with the existing admin-only credential reveal.
+
+See the [suite claims and CLI commands](../../../tests/integration/README.md#managed-toy-fileservice-suite).
+The imported `full` run keeps its existing targets and excludes these toy checks.

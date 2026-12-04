@@ -33,6 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Durable desired state and safe retries, without contacting a deployment. */
 class ToyDataTest {
+    private final ToyFileservice fileservice = mock(ToyFileservice.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final Kubernetes kube = mock(Kubernetes.class);
     private final AdminAccess access = mock(AdminAccess.class);
@@ -60,7 +61,7 @@ class ToyDataTest {
                 .withProperty("test.racm-cleanup-enabled", "true")
                 .withProperty("test.racm-jdbc-url", "jdbc:sqlserver://unused")
                 .withProperty("test.racm-jdbc-user", "admin").withProperty("test.racm-jdbc-password", "secret"));
-        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, mock(ToyFileservice.class));
+        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, fileservice);
         spec = mapper.readTree("{\"name\":\"basic\",\"users\":[\"alice\",\"bob\"],"
                 + "\"groups\":[{\"name\":\"team\",\"owner\":\"alice\",\"members\":[\"bob\"]}]}");
         when(access.require("admin")).thenReturn("administrator");
@@ -146,12 +147,35 @@ class ToyDataTest {
     }
 
     @Test
+    void runnerFixtureIsGenerationBoundAndContainsOnlyOrdinaryCredentials() throws Exception {
+        assertThrows(ResponseStatusException.class, () -> data.runnerFixture(null));
+        data.populate("admin", spec);
+        ObjectNode state = (ObjectNode) mapper.readTree(java.util.Base64.getDecoder()
+                .decode(secret.at("/data/state.json").asText()));
+        state.putObject("storage").put("state", "active").put("generation", "generation")
+                .put("identifier", "identifier").put("endpoint", "http://example.test/toy-fileservice/")
+                .put("serviceToken", "must-not-leak");
+        ((ObjectNode) secret.path("data")).put("state.json", java.util.Base64.getEncoder()
+                .encodeToString(state.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        when(fileservice.inspect(any(), any())).thenReturn(mapper.createObjectNode().put("state", "ready"));
+        JsonNode fixture = data.runnerFixture("generation");
+        assertEquals("identifier", fixture.path("identifier").asText());
+        assertEquals(2, fixture.path("users").size());
+        assertEquals(2, fixture.at("/users/alice").size());
+        assertFalse(fixture.toString().contains("must-not-leak"));
+        assertFalse(fixture.has("operations"));
+        assertThrows(ResponseStatusException.class, () -> data.runnerFixture("different-generation"));
+        when(fileservice.inspect(any(), any())).thenReturn(mapper.createObjectNode().put("state", "reset-required"));
+        assertThrows(ResponseStatusException.class, () -> data.runnerFixture("generation"));
+    }
+
+    @Test
     void populationIsRepeatableAndRestartRetainsCredentialsThenTeardownRemovesEverything() {
         assertEquals("ready", data.populate("admin", spec).getBody().path("state").asText());
         final JsonNode credentials = data.credentials("admin").getBody();
         assertEquals(2, credentials.size());
         assertNotEquals(credentials.get(0).path("password"), credentials.get(1).path("password"));
-        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, mock(ToyFileservice.class));
+        data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, fileservice);
         data.populate("admin", spec);
         assertEquals(credentials, data.credentials("admin").getBody());
         verify(api, times(2)).register(any());

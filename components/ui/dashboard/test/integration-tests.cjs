@@ -20,6 +20,16 @@ checks.push((async () => {
     .replace("import TestData from './TestData';", 'const TestData = {};')
     .replace('export default', 'module.exports ='), sandbox);
   const component = sandbox.module.exports;
+  const suites = component.data().suites;
+  assert.strictEqual(suites.find(suite => suite.id === 'fileservice').run, 'fileservice');
+  const catalog = JSON.parse(fs.readFileSync('../../../tests/integration/contract/catalog.json', 'utf8'));
+  const toyIds = catalog.tests.filter(test => test.id.startsWith('toy-fileservice.')).map(test => test.id);
+  const shownIds = Array.from(suites.find(suite => suite.id === 'fileservice').tests, test => test.id);
+  assert.deepStrictEqual(shownIds.sort(), toyIds.sort(), 'Fileservice panel must list every implemented check');
+  suites.forEach(suite => {
+    assert(suite.description.trim());
+    suite.tests.forEach(test => assert(test.description.trim()));
+  });
   const context = { $store: { state: { token: 'current-session' } } };
   await component.methods.request.call(context, 'get');
   assert.strictEqual(calls[0].url, '/test/test-service/api/test-runs');

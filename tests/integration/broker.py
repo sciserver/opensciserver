@@ -33,7 +33,7 @@ class Broker:
         return response.json()
 
     @classmethod
-    def connect(cls, root=None, token_file=None):
+    def connect(cls, root=None, token_file=None, toy=False):
         if root:
             if not token_file:
                 raise ValueError('--admin-token-file is required with --broker-url')
@@ -41,7 +41,8 @@ class Broker:
             admin = Path(token_file).read_text().strip()
             if not admin:
                 raise ValueError('Administrator token file is empty')
-            response = requests.post(root + '/api/broker/runs', headers={'X-Auth-Token': admin},
+            reservation_path = '/api/broker/toy-runs' if toy else '/api/broker/runs'
+            response = requests.post(root + reservation_path, headers={'X-Auth-Token': admin},
                                      timeout=30, allow_redirects=False)
             if response.status_code != 201:
                 raise RuntimeError(f'Broker run reservation failed (HTTP {response.status_code})')

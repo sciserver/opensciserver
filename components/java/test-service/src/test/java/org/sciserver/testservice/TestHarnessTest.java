@@ -30,6 +30,7 @@ class TestHarnessTest {
     private final AdminAccess access = mock(AdminAccess.class);
     private final String id = "12345678-1234-1234-1234-123456789012";
     private final String root = "/apis/batch/v1/namespaces/test/jobs";
+    private final ToyData toy = mock(ToyData.class);
     private Settings settings;
     private TestHarness harness;
     private ObjectNode job;
@@ -46,7 +47,7 @@ class TestHarnessTest {
                 .withProperty("test.racm-cleanup-enabled", "true")
                 .withProperty("test.racm-jdbc-url", "jdbc:sqlserver://unused")
                 .withProperty("test.racm-jdbc-user", "cleanup").withProperty("test.racm-jdbc-password", "secret"));
-        harness = new TestHarness(settings, kube, broker, access, mapper);
+        harness = new TestHarness(settings, kube, broker, access, mapper, toy);
         when(access.require("admin-session")).thenReturn("administrator");
         when(broker.create("administrator")).thenReturn(mapper.createObjectNode().put("runId", id)
                 .put("token", "narrow-capability"));
@@ -80,6 +81,21 @@ class TestHarnessTest {
         ((ObjectNode) report.path("tests").get(0)).putNull("detail");
         report.putNull("runnerError");
         return "normal output\n" + TestHarness.PREFIX + mapper.writeValueAsString(report) + "\n";
+    }
+
+    @Test
+    void fileserviceRunGrantsOnlyTheReadyToyGenerationAndKeepsCredentialsOutOfJobs() {
+        when(toy.runnerFixture(null)).thenReturn(mapper.createObjectNode().put("generation", "generation")
+                .set("users", mapper.createObjectNode().put("password", "must-not-leak")));
+        harness.create("admin-session", Map.of("suite", "fileservice"));
+        verify(broker).grantToy(id, "generation");
+        org.mockito.ArgumentCaptor<JsonNode> payload = org.mockito.ArgumentCaptor.forClass(JsonNode.class);
+        verify(kube).json(eq("POST"), eq(root), payload.capture());
+        String json = payload.getValue().toString();
+        assertTrue(json.contains("TEST_SUITE"));
+        assertTrue(json.contains("fileservice"));
+        assertFalse(json.contains("must-not-leak"));
+        assertFalse(json.contains("admin-session"));
     }
 
     @Test

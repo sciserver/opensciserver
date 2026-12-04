@@ -1,0 +1,91 @@
+"""Protect suite selection, negative assertions and cleanup without a live deployment."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import broker
+import runner
+import test_toy_fileservice as toy
+
+
+class ToyFileserviceChecks(unittest.TestCase):
+    def test_only_specific_authorization_errors_count_as_denial(self):
+        for code, error, expected in (
+                (403, '', True), (500, 'Missing required permissions on volume', True),
+                (500, 'Volume does not exist', True), (500, 'Database unavailable', False),
+                (500, 'Something mentions permissions', False), (401, '', False), (302, '', False),
+                (404, '', False), (200, '', False)):
+            self.assertEqual(toy.denied(Mock(status_code=code, json=lambda: {'error': error})), expected)
+
+    def test_suite_is_explicit_and_individual_selection_includes_readiness(self):
+        with patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(runner.main(['--plan', '--suite', 'fileservice']), 0)
+        plan = json.loads(output.getvalue())
+        self.assertEqual(len(plan['requested']), 9)
+        self.assertTrue(all(t['id'].startswith('toy-fileservice.') for t in plan['tests']))
+        selected = runner.resolve(runner.load_catalog(), ['toy-fileservice.private-isolation'])
+        self.assertEqual([t['id'] for t in selected['tests']],
+                         ['toy-fileservice.ready', 'toy-fileservice.private-isolation'])
+        with patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(runner.main(['--plan']), 0)
+        self.assertFalse(any(t['id'].startswith('toy-fileservice.') for t in json.loads(output.getvalue())['tests']))
+
+    def test_readiness_failure_blocks_all_mutating_checks(self):
+        ids = [t['id'] for t in runner.load_catalog()['tests'] if t['id'].startswith('toy-fileservice.')]
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = runner.run_plan(runner.resolve(runner.load_catalog(), ids),
+                                     executor=lambda test: ('failed', 'fixture not ready'))
+        self.assertEqual(result[0]['status'], 'failed')
+        self.assertTrue(all(t['status'] == 'blocked' for t in result[1:]))
+
+    def test_volume_cleanup_survives_ambiguous_creation_failure(self):
+        volumes = set()
+        case = toy.TestToyFileservice('test_owner_crud')
+
+        def setup():
+            case.users = {'a': {'username': 'test_user_a'}}
+            case.prefix = 'unique_test'
+            case.inventory = lambda actor: list(volumes)
+
+            def request(actor, method, path):
+                target = ('Storage', 'test_user_a', 'unique_test_a')
+                if method == 'PUT':
+                    volumes.add(target)
+                    raise TimeoutError('response lost after creation')
+                if method == 'DELETE':
+                    volumes.remove(target)
+                    return Mock(status_code=200)
+                return Mock(status_code=500, json=lambda: {'error': 'Volume does not exist'})
+            case.request = request
+        case.setUp = setup
+        result = unittest.TestResult()
+        case.run(result)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn('response lost', result.errors[0][1])
+        self.assertFalse(volumes, 'Cleanup must discover and remove an ambiguously created volume')
+
+    def test_denied_write_cannot_pass_if_original_contents_changed(self):
+        case = toy.TestToyFileservice()
+        case.users = {'owner': {'username': 'owner'}, 'other': {'username': 'other'}}
+        case.request = lambda *args, **kwargs: Mock(status_code=403)
+        case.write = lambda *args, **kwargs: Mock(status_code=403)
+        case.read = Mock(side_effect=AssertionError('contents changed'))
+        with self.assertRaisesRegex(AssertionError, 'contents changed'):
+            case.no_crud('other', 'owner', 'volume')
+
+    def test_cli_requests_explicit_toy_capability_only_when_selected(self):
+        token_file = Mock()
+        token_file.read_text.return_value = 'admin-session'
+        response = Mock(status_code=201)
+        response.json.return_value = {'runId': '12345678-1234-1234-1234-123456789012', 'token': 'capability'}
+        with patch.object(broker, 'Path', return_value=token_file), patch('requests.post', return_value=response) as post:
+            instance = broker.Broker.connect('http://example.org/test-service', 'token-file', toy=True)
+        self.assertTrue(post.call_args.args[0].endswith('/api/broker/toy-runs'))
+        self.assertEqual(post.call_args.kwargs['headers'], {'X-Auth-Token': 'admin-session'})
+        self.assertEqual(instance.token, 'capability')

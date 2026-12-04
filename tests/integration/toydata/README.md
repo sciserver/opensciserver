@@ -6,7 +6,9 @@ verify the storage backing before integrating its lifecycle into test-service.
 
 Managed storage deployment: [toy fileservice and ephemeral NFS](fileservice/README.md)
 can now be created and removed from the Test Data pane after identity population.
-Dummy file contents, sharing assertions and compute integration remain later steps.
+The [managed fileservice suite](../README.md#managed-toy-fileservice-suite) checks
+file operations and sharing with temporary data. Persistently seeded contents
+and compute integration remain later steps.
 
 ## Managed RACM dataset
 
@@ -14,7 +16,7 @@ The test-service now implements the accounts/groups/memberships layer. Managed f
 remain planned. The dashboard's **Admin →
 Integration Tests → Test Data** tab offers Populate, Inspect, Depopulate and an
 explicit Reveal credentials action. The Tests tab retains the test harness. Existing tests continue using independent
-broker fixtures; they do not automatically consume this dataset yet.
+broker fixtures; the opt-in managed fileservice suite consumes this dataset.
 
 The starter declaration is [dataset.json](dataset.json): logical users `alice`,
 `bob`, `carol`, and two private groups with different owners and an overlapping

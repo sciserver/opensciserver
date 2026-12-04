@@ -35,15 +35,17 @@ public class TestHarness {
     private final AdminAccess access;
     private final ObjectMapper mapper;
     private final JsonSchema schema;
+    private final ToyData toy;
 
     /** Share authorization and broker ownership, without forwarding administrator sessions to pods. */
     public TestHarness(Settings settings, Kubernetes kube, AccountBroker broker, AdminAccess access,
-            ObjectMapper mapper) throws IOException {
+            ObjectMapper mapper, ToyData toy) throws IOException {
         this.settings = settings;
         this.kube = kube;
         this.broker = broker;
         this.access = access;
         this.mapper = mapper;
+        this.toy = toy;
         try (java.io.InputStream input = getClass().getResourceAsStream("/report.schema.json")) {
             if (input == null) {
                 throw new IOException("Runner report schema missing");
@@ -116,24 +118,28 @@ public class TestHarness {
         return mapper.valueToTree(entries.stream().limit(20).map(this::summary).toList());
     }
 
-    /** Launch one of two fixed suites with a deployment-configured image and target. */
+    /** Launch one of the fixed suites with a deployment-configured image and target. */
     @PostMapping
     public synchronized JsonNode create(@RequestHeader(value = "X-Auth-Token", required = false) String token,
             @RequestBody Map<String, String> request) {
         final String requester = access.require(token);
         String suite = request.getOrDefault("suite", "account-lifecycle");
         if (request.size() > 1 || request.keySet().stream().anyMatch(key -> !"suite".equals(key))
-                || suite == null || !List.of("account-lifecycle", "full").contains(suite)) {
+                || suite == null || !List.of("account-lifecycle", "fileservice", "full").contains(suite)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown suite or request field");
         }
-        if (settings.harnessImage.isBlank() || ("account-lifecycle".equals(suite) && !settings.racmCleanupEnabled)) {
+        if (settings.harnessImage.isBlank() || (!"full".equals(suite) && !settings.racmCleanupEnabled)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Configure the runner image and RACM cleanup first");
         }
         if (jobs().stream().anyMatch(job -> !terminal(job))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A test run is already active");
         }
+        JsonNode fixture = "fileservice".equals(suite) ? toy.runnerFixture(null) : null;
         JsonNode reservation = broker.create(requester);
         String id = reservation.path("runId").asText();
+        if (fixture != null) {
+            broker.grantToy(id, fixture.path("generation").asText());
+        }
         List<Map<String, String>> env = new ArrayList<>(List.of(
                 Map.of("name", "TEST_RUN_ID", "value", id),
                 Map.of("name", "TEST_ACCOUNT_BROKER_URL", "value", settings.harnessBrokerUrl
@@ -144,6 +150,9 @@ public class TestHarness {
                 Map.of("name", "TEST_LOG_REPORT", "value", "true")));
         if ("account-lifecycle".equals(suite)) {
             env.add(Map.of("name", "TEST_IDS", "value", "[\"identity.lifecycle\"]"));
+        }
+        if ("fileservice".equals(suite)) {
+            env.add(Map.of("name", "TEST_SUITE", "value", "fileservice"));
         }
         ObjectNode pod = mapper.valueToTree(Map.of("restartPolicy", "Never", "automountServiceAccountToken", false,
                 "securityContext", Map.of("runAsNonRoot", true, "runAsUser", 10001, "runAsGroup", 10001,

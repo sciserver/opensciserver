@@ -33,11 +33,13 @@ This is deployment and registration, not the complete fileservice toy dataset:
 - A separate ingress path `/<prefix>/toy-fileservice/`; the existing fileservice's
   configuration and registration are not changed.
 
-Known contents, group shares, cross-user authorization assertions and compute-domain
-mount mappings are subsequent work. Deployment itself does not log in as toy users
+The [managed fileservice test suite](../../README.md#managed-toy-fileservice-suite)
+creates temporary known files and shares to check cross-user authorization, then
+removes its test resources. Persistently seeded toy contents and compute-domain
+mount mappings remain subsequent work. Deployment itself does not log in as toy users
 or create their user volumes. Normal fileservice requests may lazily create the
-configured `persistent` and `scratch` defaults. Existing integration tests still
-use their existing target/fixtures and are not automatically redirected here.
+configured `persistent` and `scratch` defaults. The imported integration checks still
+use their existing target/fixtures; the opt-in managed suite targets this toy deployment.
 
 ## Dashboard workflow
 

@@ -14,10 +14,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountBrokerController {
     private final AccountBroker broker;
     private final AdminAccess access;
+    private final ToyData toy;
 
-    public AccountBrokerController(AccountBroker broker, AdminAccess access) {
+    /** Share administrator checks, run capabilities and the managed toy fixture. */
+    public AccountBrokerController(AccountBroker broker, AdminAccess access, ToyData toy) {
         this.broker = broker;
         this.access = access;
+        this.toy = toy;
     }
 
     @PostMapping("/account-broker/{id}/accounts/{scope}")
@@ -54,6 +57,23 @@ public class AccountBrokerController {
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         return ResponseEntity.ok().header("Cache-Control", "no-store")
                 .body(broker.accountState(id, scope, authorization));
+    }
+
+    /** Explicit administrator opt-in to shared toy-user credentials for CLI execution. */
+    @PostMapping("/api/broker/toy-runs")
+    public ResponseEntity<JsonNode> createToy(@RequestHeader(value = "X-Auth-Token", required = false) String token) {
+        String requester = access.require(token);
+        JsonNode fixture = toy.runnerFixture(null);
+        JsonNode reservation = broker.create(requester);
+        broker.grantToy(reservation.path("runId").asText(), fixture.path("generation").asText());
+        return ResponseEntity.status(201).header("Cache-Control", "no-store").body(reservation);
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/account-broker/{id}/toy-fileservice")
+    public ResponseEntity<JsonNode> toyFixture(@PathVariable String id,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(toy.runnerFixture(broker.toyGeneration(id, authorization)));
     }
 
     @PostMapping("/api/broker/runs")

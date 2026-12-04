@@ -48,6 +48,9 @@ class ApplicationTest {
                 .delete("/api/test-runs/12345678-1234-1234-1234-123456789012"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/broker/toy-runs")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/account-broker/12345678-1234-1234-1234-123456789012/toy-fileservice"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs").header("Authorization", "Bearer reporting-token"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs").cookie(new javax.servlet.http.Cookie("portalCookie", "token")))
@@ -66,6 +69,9 @@ class ApplicationTest {
     @Test
     void brokerFrontDoorRequiresAdminSessionAndFixtureApiRequiresCapability() throws Exception {
         mvc.perform(post("/api/broker/runs")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/broker/toy-runs")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/account-broker/12345678-1234-1234-1234-123456789012/toy-fileservice"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/broker/runs").header("Authorization", "Bearer fixture-capability"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/broker/runs/12345678-1234-1234-1234-123456789012/accounts/session/racm-deletion"))

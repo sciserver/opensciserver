@@ -88,6 +88,19 @@ class AccountBrokerTest {
     }
 
     @Test
+    void toyAccessRequiresExplicitGrantValidCapabilityAndOpenUnexpiredRun() {
+        assertThrows(ResponseStatusException.class, () -> broker.toyGeneration(id, authorization));
+        ((ObjectNode) job.at("/metadata/annotations")).put("sciserver-test-toy-generation", "generation");
+        assertEquals("generation", broker.toyGeneration(id, authorization));
+        assertThrows(ResponseStatusException.class, () -> broker.toyGeneration(id, "Bearer invalid"));
+        ((ObjectNode) job.at("/metadata/annotations")).put("sciserver-test-broker-state", "deleted");
+        assertThrows(ResponseStatusException.class, () -> broker.toyGeneration(id, authorization));
+        ((ObjectNode) job.at("/metadata/annotations")).put("sciserver-test-broker-state", "open");
+        ((ObjectNode) job.path("metadata")).put("creationTimestamp", "2020-01-01T00:00:00Z");
+        assertThrows(ResponseStatusException.class, () -> broker.toyGeneration(id, authorization));
+    }
+
+    @Test
     void reservationIsDurableAndDoesNotPersistPasswordsOrCapabilities() {
         JsonNode first = broker.reserve(id, "session", authorization);
         AccountBroker restarted = new AccountBroker(settings, kube, mapper, provider, clock);

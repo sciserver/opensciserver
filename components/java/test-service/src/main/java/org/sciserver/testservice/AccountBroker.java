@@ -163,6 +163,25 @@ public class AccountBroker {
                 .put("baseUrl", settings.baseUrl);
     }
 
+    /** Administrator orchestration explicitly grants access to one toy-storage generation. */
+    synchronized void grantToy(String id, String generation) {
+        JsonNode record = job(id);
+        kube.json("PATCH", path(id), mapper.valueToTree(Map.of("metadata", Map.of(
+                "resourceVersion", record.at("/metadata/resourceVersion").asText(),
+                "annotations", Map.of("sciserver-test-toy-generation", generation)))));
+    }
+
+    /** A normal account capability cannot read the shared toy users. */
+    String toyGeneration(String id, String authorization) {
+        context(id, authorization);
+        String generation = authorize(id, authorization).at("/metadata/annotations/sciserver-test-toy-generation")
+                .asText();
+        if (generation.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Toy fixture access was not granted for this run");
+        }
+        return generation;
+    }
+
     private boolean closed(JsonNode job) {
         return !"open".equals(job.at("/metadata/annotations/sciserver-test-broker-state").asText());
     }

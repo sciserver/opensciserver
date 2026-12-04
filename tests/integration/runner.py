@@ -168,6 +168,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--list', action='store_true', help='Print JSON catalog without running tests')
     parser.add_argument('--plan', action='store_true', help='Print resolved JSON selection without running')
+    parser.add_argument('--suite', choices=['fileservice'], help='Run the managed toy fileservice suite')
     parser.add_argument('--test', action='append', help='Select a stable test ID; repeatable')
     parser.add_argument('--broker-url', help='Test-service root URL; reserve an independent CLI run')
     parser.add_argument('--admin-token-file', help='File containing the current SciServer administrator token')
@@ -195,6 +196,16 @@ def main(argv=None):
             selected = json.loads(os.environ['TEST_IDS'])
             if not isinstance(selected, list) or not all(isinstance(x, str) for x in selected):
                 raise ValueError('TEST_IDS must be a JSON array of test IDs')
+        suite = args.suite or os.environ.get('TEST_SUITE')
+        toy_ids = [test['id'] for test in load_catalog()['tests']
+                   if test['id'].startswith('toy-fileservice.')]
+        if suite:
+            if suite != 'fileservice' or selected is not None:
+                raise ValueError('Select either a suite or individual tests')
+            selected = toy_ids
+        elif selected is None:
+            # Preserve the imported full run: managed toy fixtures require explicit opt-in.
+            selected = [test['id'] for test in load_catalog()['tests'] if test['id'] not in toy_ids]
         if selected == []:
             raise ValueError('Empty selections are not allowed')
         plan = resolve(load_catalog(), selected)
@@ -204,7 +215,9 @@ def main(argv=None):
             return 0
         from broker import Broker
         import testutil
-        testutil.BROKER = Broker.connect(args.broker_url, args.admin_token_file)
+        needs_toy = any(test['id'] in toy_ids for test in plan['tests'])
+        testutil.BROKER = (Broker.connect(args.broker_url, args.admin_token_file, toy=True) if needs_toy
+                           else Broker.connect(args.broker_url, args.admin_token_file))
         connection = testutil.BROKER
         context = testutil.BROKER.request('GET')
         report['runId'] = context['runId']

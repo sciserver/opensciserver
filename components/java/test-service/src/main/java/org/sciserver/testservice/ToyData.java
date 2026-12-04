@@ -572,6 +572,32 @@ public class ToyData {
         journal(state, "account", logical, "deleted");
     }
 
+    /** Snapshot only ordinary fixture credentials; never expose service or administrator credentials. */
+    synchronized JsonNode runnerFixture(String generation) {
+        ObjectNode state = load();
+        if (!settings.racmCleanupEnabled || state == null || !"ready".equals(state.path("state").asText())
+                || !"active".equals(state.at("/storage/state").asText())
+                || generation != null && !generation.equals(state.at("/storage/generation").asText())
+                || !"ready".equals(fileservice.inspect(state, this::save).path("state").asText())) {
+            throw conflict("Enable RACM cleanup, populate identities and deploy a ready toy fileservice first");
+        }
+        ObjectNode result = mapper.createObjectNode();
+        result.put("generation", state.at("/storage/generation").asText());
+        result.put("endpoint", state.at("/storage/endpoint").asText());
+        result.put("identifier", state.at("/storage/identifier").asText());
+        ObjectNode users = result.putObject("users");
+        state.path("users").fields().forEachRemaining(entry -> {
+            JsonNode user = entry.getValue();
+            users.putObject(entry.getKey()).put("username", user.path("username").asText())
+                    .put("password", user.path("password").asText());
+        });
+        ObjectNode groups = result.putObject("groups");
+        state.path("groups").fields().forEachRemaining(entry -> groups.putObject(entry.getKey())
+                .put("name", entry.getValue().path("groupName").asText()));
+        result.set("spec", state.path("spec").deepCopy());
+        return result;
+    }
+
     /** Explicit administrator-only reveal; credentials never appear in ordinary inspection or reports. */
     @GetMapping("/credentials")
     public synchronized ResponseEntity<JsonNode> credentials(

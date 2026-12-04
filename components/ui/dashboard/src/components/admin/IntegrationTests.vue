@@ -9,11 +9,28 @@
       </ul>
       <test-data v-if="tab === 'data'" />
       <div v-show="tab === 'tests'">
-      <p>Run the account creation/deletion check, or the full integration suite. Tests modify this deployment.</p>
-      <p>The account check requires RACM cleanup enabled. The full suite also needs fileservice and compute fixtures.</p>
+      <p>Tests modify this deployment. Toy-data setup and removal are managed on the Test Data tab.</p>
       <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
-      <button class="btn btn-primary" :disabled="busy" @click="start('account-lifecycle')">Run account lifecycle</button>
-      <button class="btn btn-default" :disabled="busy" @click="start('full')">Run full suite</button>
+      <section v-for="suite in suites" :key="suite.id" class="panel panel-default">
+        <div class="panel-heading"><h3 class="panel-title">{{ suite.name }}</h3></div>
+        <div class="panel-body">
+          <p>{{ suite.description }}</p>
+          <ul class="list-group">
+            <li v-for="test in suite.tests" :key="test.id" class="list-group-item">
+              <strong>{{ test.name }}</strong>
+              <span v-if="!suite.run" class="label label-default">Planned</span>
+              <p>{{ test.description }}</p>
+            </li>
+          </ul>
+          <button v-if="suite.run" class="btn btn-primary" :disabled="busy" @click="start(suite.run)">
+            Run {{ suite.name }} suite
+          </button>
+          <p v-else class="text-muted">These tests are not implemented yet; this suite cannot be run.</p>
+        </div>
+      </section>
+      <p>The imported full run includes older identity, fileservice and compute checks. It requires its own
+        fileservice and compute fixtures and does not target the managed toy fileservice.</p>
+      <button class="btn btn-default" :disabled="busy" @click="start('full')">Run imported tests</button>
       <button class="btn btn-default" :disabled="busy" @click="refresh">Refresh runs</button>
       <ul>
         <li v-for="run in runs" :key="run.id">
@@ -56,7 +73,45 @@ import TestData from './TestData';
 export default {
   name: 'IntegrationTests',
   components: { TestData },
-  data: () => ({ tab: 'tests', runs: [], current: null, busy: false, error: '', timer: null, generation: 0 }),
+  data: () => ({
+    tab: 'tests',
+    runs: [],
+    current: null,
+    busy: false,
+    error: '',
+    timer: null,
+    generation: 0,
+    suites: [
+      {
+        id: 'identity',
+        name: 'Identity',
+        run: 'account-lifecycle',
+        description: 'Verify account creation and complete identity cleanup across Keystone and RACM. Requires RACM cleanup enabled.',
+        tests: [{
+          id: 'identity.lifecycle',
+          name: 'Account creation and deletion',
+          description: 'Create a broker-owned account and RACM public profile, verify their expected state, then delete and confirm the Keystone user/project and RACM profile are absent.',
+        }],
+      },
+      {
+        id: 'fileservice',
+        name: 'Fileservice',
+        run: 'fileservice',
+        description: 'Check volume ownership, file operations and sharing on the managed toy fileservice using ordinary toy users and groups. Requires ready toy data and storage; tests remove their temporary volumes and groups.',
+        tests: [
+          { id: 'toy-fileservice.ready', name: 'Fixture readiness', description: 'Verify the toy identities, group owner/member/non-member configuration and root create permissions before running dependent checks.' },
+          { id: 'toy-fileservice.volume-creation', name: 'Volume creation permissions', description: 'Dataset users can create private volumes on toy roots; RACM denies volume registration by an ordinary user without the root create permission.' },
+          { id: 'toy-fileservice.owner-crud', name: 'Owner file operations', description: 'Owners can create, read, update and delete files in their own volumes, with exact contents verified.' },
+          { id: 'toy-fileservice.private-isolation', name: 'Private volume isolation', description: 'Other users cannot read or modify private files. Denied mutations leave the original contents unchanged.' },
+          { id: 'toy-fileservice.group-sharing', name: 'Group sharing', description: 'Group members can perform the granted file operations; non-members cannot. Read-only shares deny writes and deletes.' },
+          { id: 'toy-fileservice.individual-sharing', name: 'Individual sharing', description: 'A share to one user grants only the specified actions and does not grant access to other users.' },
+          { id: 'toy-fileservice.revocation', name: 'Share and membership revocation', description: 'Removing a share or group membership removes the access it supplied, while independent grants remain effective.' },
+          { id: 'toy-fileservice.grant-isolation', name: 'Sharing privilege boundaries', description: 'File read/write access alone does not allow recipients to reshare, elevate privileges or delete the volume.' },
+          { id: 'toy-fileservice.path-isolation', name: 'Path and copy/move isolation', description: 'Traversal paths and copy/move operations cannot bypass volume permissions.' },
+        ],
+      },
+    ],
+  }),
   computed: {
     isAdmin() { return this.$store.getters.isAdmin; },
     terminal() { return this.current && ['finished', 'cancelled'].indexOf(this.current.state) !== -1; },
@@ -91,7 +146,7 @@ export default {
       const status = error.response && error.response.status;
       if (status === 401) return 'Session expired. Sign in again.';
       if (status === 403) return 'Administrator access is required.';
-      if (status === 409) return 'A run is active, or the image/RACM cleanup is not configured.';
+      if (status === 409) return 'A run is active, required configuration is missing, or toy identities/storage are not ready.';
       return status ? `Test-service request failed (HTTP ${status}).` : 'Could not connect to test-service.';
     },
     async refresh() {

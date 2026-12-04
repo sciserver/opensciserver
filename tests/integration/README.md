@@ -6,6 +6,70 @@ manually launched pods. The dashboard also provides a lightweight fixed-image
 harness: account lifecycle or full suite, status/logs and the final report from
 pod logs. Catalog discovery and dependency previews remain CLI features.
 
+## Managed toy fileservice suite
+
+The dashboard **Fileservice** panel runs these checks against the managed toy
+fileservice, not the installation's ordinary fileservice. Populate identities and
+deploy toy storage until ready first. A declared group needs an owner, accepted
+member and a non-member among the toy users. The basic declaration provides two
+such groups with overlapping membership. Enable RACM cleanup for the independent
+broker account used by the root permission check.
+
+All checks are in [test_toy_fileservice.py](test_toy_fileservice.py), class
+`TestToyFileservice`. Every mutating check depends on `toy-fileservice.ready` and
+can run independently of the other mutating checks.
+
+| Test ID (`toy-fileservice.` prefix) | Function | Claims |
+| --- | --- | --- |
+| `ready` | `test_ready` | Toy users authenticate; the fixture has group owner/member/outsider; each user has `create` on Storage. |
+| `volume-creation` | `test_volume_creation` | Each toy user creates a private volume; an independent broker user without a root grant receives HTTP 403 from RACM registration. The negative check uses RACM directly to avoid fileservice's lazy directory creation before authorization. |
+| `owner-crud` | `test_owner_crud` | Every toy user creates, reads, overwrites and deletes a file in their own volume, checking contents and the directory entry after deletion. |
+| `private-isolation` | `test_private_isolation` | Every other toy user is denied private read/list/create/overwrite/delete; owner contents survive and the forbidden new file is absent. |
+| `group-sharing` | `test_group_sharing` | For each qualifying declared group, a member can perform file CRUD with read/write sharing and a non-member cannot. Read-only sharing permits read/list but denies file creation, overwrite and deletion. |
+| `individual-sharing` | `test_individual_sharing` | Each toy user shares a volume with an individually named recipient; an unrelated user is denied. Read-only sharing denies file creation, overwrite and deletion. |
+| `revocation` | `test_revocation` | A temporary group's accepted member can read. Withdrawing membership removes write access while a direct read grant survives; removing the direct grant then denies CRUD. Dataset memberships remain unchanged. |
+| `grant-isolation` | `test_grant_isolation` | Read/write recipients cannot share with another user or delete the owner's volume; outsider access remains denied and owner contents survive. |
+| `path-isolation` | `test_path_isolation` | Encoded traversal is rejected; copy/move cannot read a private source or overwrite a private destination; both original files survive. |
+
+A generic HTTP 500, authentication redirect or HTTP 401 does **not** count as a
+permission denial. Some existing fileservice endpoints wrap specific permission
+errors in HTTP 500; only recognized authorization messages count. Traversal may
+also be rejected with HTTP 400 or the explicit out-of-volume path error. These checks are not an exhaustive security audit.
+
+CLI and UI use the same tests and broker protocol:
+
+```sh
+python tests/integration/runner.py --suite fileservice \
+  --broker-url https://sciserver.example.org/test/test-service \
+  --admin-token-file /path/to/protected-session-token
+# Select one check; readiness is automatically included:
+python tests/integration/runner.py --test toy-fileservice.private-isolation \
+  --broker-url https://sciserver.example.org/test/test-service \
+  --admin-token-file /path/to/protected-session-token
+```
+
+Administrator opt-in at `/api/broker/toy-runs` grants an expiring run capability
+bound to one storage generation. `/account-broker/{id}/toy-fileservice` returns
+only ordinary toy-user credentials, group names, the declaration and endpoint,
+with `Cache-Control: no-store`. Normal account-run capabilities cannot fetch it;
+closed/expired runs and replacement storage generations are rejected. No admin
+session, database credential or fileservice service token reaches the pod.
+Passwords and new sessions are redacted from reports; sessions are logged out
+in cleanup.
+
+Fresh random volumes have cleanup registered before creation, including lost
+responses. Cleanup removes test volumes and their shares/files, verifies absent
+registrations and inaccessible old paths, and removes the temporary group. Cleanup
+failures fail the report. Normal fileservice requests may lazily create default
+`persistent` and `scratch` volumes; those remain part of the toy-data baseline.
+Do not concurrently edit/depopulate the dataset or run multiple CLI suites on it.
+Forced termination may interrupt cleanup; inspect leftovers or remove/redeploy
+toy storage to reset it.
+
+The imported/default run retains its original selection and target, excluding
+these opt-in toy checks. `--list` shows all checks; `--suite fileservice` or an
+explicit `--test toy-fileservice.*` selection uses the managed fixture.
+
 ## Provenance
 
 Imported from [sciserver/sciserver-integ-tests](https://github.com/sciserver/sciserver-integ-tests)
@@ -153,7 +217,8 @@ python3 tests/integration/runner.py \
   --test racm.user
 ```
 
-Omit `--test` for the full suite, or repeat it to select multiple cases. `TEST_IDS`
+Omit `--test` for the imported suite, or repeat it to select multiple cases.
+Use `--suite fileservice` for the managed toy fileservice checks. `TEST_IDS`
 is a JSON array alternative. An explicit empty selection is invalid. Use this
 runner rather than invoking nose2 directly: it owns fixtures, ordering and cleanup.
 The broker assigns the run ID and target base URL; an explicitly configured

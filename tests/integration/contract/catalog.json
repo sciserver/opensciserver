@@ -187,6 +187,103 @@
       "after": [],
       "implementation": "test_register.TestRegister.test_account_lifecycle",
       "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.ready",
+      "name": "Fixture readiness",
+      "description": "Verify that the declared toy group has an owner, member and outsider, and that ordinary toy users have root create permission.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_ready",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.volume-creation",
+      "name": "Volume creation permissions",
+      "description": "Each toy user can create a private volume; an ungranted account cannot register a volume on the toy root.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_volume_creation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.owner-crud",
+      "name": "Owner file operations",
+      "description": "Each owner can create, read, overwrite and delete files, checking exact contents.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_owner_crud",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.private-isolation",
+      "name": "Private volume isolation",
+      "description": "Every other toy user is denied private file read/list/create/update/delete; original contents remain unchanged.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_private_isolation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.group-sharing",
+      "name": "Group sharing",
+      "description": "For each declared group with an outsider, a member has read/write access, an outsider is denied, and read-only shares deny mutations.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_group_sharing",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.individual-sharing",
+      "name": "Individual sharing",
+      "description": "A named recipient has granted read/write access, unrelated users are denied, and reducing the grant to read denies writes.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_individual_sharing",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.revocation",
+      "name": "Share and membership revocation",
+      "description": "Removing temporary group membership revokes write access while an independent direct read grant survives; removing that grant denies access.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_revocation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.grant-isolation",
+      "name": "Sharing privilege boundaries",
+      "description": "Read/write recipients cannot grant access to another user or delete the owner\u2019s volume.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_grant_isolation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.path-isolation",
+      "name": "Path and copy/move isolation",
+      "description": "Encoded traversal and copy/move in either direction cannot bypass private-volume permissions; source and destination contents are preserved.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_path_isolation",
+      "fixtures": []
     }
   ]
 }
