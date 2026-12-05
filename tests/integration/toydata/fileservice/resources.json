@@ -1,0 +1,319 @@
+{
+  "ganesha": "NFS_CORE_PARAM {\n    Protocols = 4;\n    Enable_UDP = false;\n    Enable_NLM = false;\n}\nNFS_KRB5 {\n    Active_krb5 = false;\n}\nNFSv4 {\n    RecoveryBackend = fs;\n    RecoveryRoot = /export;\n    # Disposable experiment: deliberately no recovery of previous clients.\n    Graceless = true;\n    Only_Numeric_Owners = true;\n}\nEXPORT {\n    Export_Id = 1;\n    Path = /export/data;\n    Pseudo = /toy;\n    Access_Type = RW;\n    Protocols = 4;\n    Transports = TCP;\n    SecType = sys;\n    Squash = root_squash;\n    FSAL {\n        Name = VFS;\n    }\n}\n",
+  "properties": "auth.portal.url=${BASE_URL}/login-portal/\nlogin_portal.url=${BASE_URL}/login-portal/\nRACM.endpoint=${RACM_URL}/\nRACM.resourcecontext.uuid=${IDENTIFIER}\nFile-service.serviceId=${SERVICE_TOKEN}\nFile-service.default.uservolumes=[{\"rootVolume\":\"Storage\",\"userVolume\":\"persistent\",\"description\":\"Toy persistent volume\"},{\"rootVolume\":\"Temporary\",\"userVolume\":\"scratch\",\"description\":\"Toy scratch volume\"}]\nFile-service.defaultDirPerms=rwxrwx---\nFile-service.defaultFilePerms=rw-rw----\nFile-service.health.testFileNameEnding=${GENERATION}\nlogging.application=ToyFileService\nlogging.rabbitmq.host=${LOG_HOST}\nlogging.rabbitmq.exchange=${LOG_EXCHANGE}\nlogging.rabbitmq.queuename=${LOG_QUEUE}\nlogging.console=true\n",
+  "nfsDeployment": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "${OWNER}-toy-nfs"
+    },
+    "spec": {
+      "replicas": 1,
+      "strategy": {
+        "type": "Recreate"
+      },
+      "selector": {
+        "matchLabels": {
+          "app": "${OWNER}-toy-nfs",
+          "sciserver-toy-storage": "${GENERATION}"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "${OWNER}-toy-nfs",
+            "sciserver-toy-storage": "${GENERATION}"
+          }
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "securityContext": {
+            "runAsUser": 0,
+            "runAsGroup": 0,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "initContainers": [
+            {
+              "name": "prepare-export",
+              "image": "busybox:1.37.0",
+              "command": [
+                "/bin/sh",
+                "-ec"
+              ],
+              "args": [
+                "mkdir -p /export/data/Storage /export/data/Temporary\nchown -R 1000:1000 /export/data\nchmod 2775 /export/data /export/data/Storage /export/data/Temporary\n"
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ],
+                  "add": [
+                    "CHOWN",
+                    "FOWNER"
+                  ]
+                }
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "8Mi"
+                },
+                "limits": {
+                  "cpu": "100m",
+                  "memory": "32Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "export",
+                  "mountPath": "/export"
+                }
+              ]
+            }
+          ],
+          "containers": [
+            {
+              "name": "ganesha",
+              "image": "${NFS_IMAGE}",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "/bin/sh",
+                "-ec"
+              ],
+              "args": [
+                "rpcbind -w\nexec /usr/local/bin/ganesha.nfsd -F -L /dev/stdout \\\n  -p /tmp/ganesha.pid -f /etc/ganesha/ganesha.conf\n"
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "add": [
+                    "DAC_READ_SEARCH",
+                    "SYS_RESOURCE"
+                  ]
+                }
+              },
+              "ports": [
+                {
+                  "name": "nfs",
+                  "containerPort": 2049,
+                  "protocol": "TCP"
+                }
+              ],
+              "startupProbe": {
+                "tcpSocket": {
+                  "port": "nfs"
+                },
+                "periodSeconds": 2,
+                "failureThreshold": 60
+              },
+              "readinessProbe": {
+                "tcpSocket": {
+                  "port": "nfs"
+                },
+                "periodSeconds": 2
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "100m",
+                  "memory": "128Mi",
+                  "ephemeral-storage": "128Mi"
+                },
+                "limits": {
+                  "cpu": "1",
+                  "memory": "512Mi",
+                  "ephemeral-storage": "512Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "export",
+                  "mountPath": "/export"
+                },
+                {
+                  "name": "config",
+                  "mountPath": "/etc/ganesha",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "volumes": [
+            {
+              "name": "export",
+              "emptyDir": {
+                "sizeLimit": "256Mi"
+              }
+            },
+            {
+              "name": "config",
+              "secret": {
+                "secretName": "${OWNER}-toy-config",
+                "items": [
+                  {
+                    "key": "ganesha.conf",
+                    "path": "ganesha.conf"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "fileserviceDeployment": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "${OWNER}-toy-fs"
+    },
+    "spec": {
+      "replicas": 1,
+      "strategy": {
+        "type": "Recreate"
+      },
+      "selector": {
+        "matchLabels": {
+          "app": "${OWNER}-toy-fs",
+          "sciserver-toy-storage": "${GENERATION}"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "${OWNER}-toy-fs",
+            "sciserver-toy-storage": "${GENERATION}"
+          }
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "securityContext": {
+            "runAsNonRoot": true,
+            "runAsUser": 1000,
+            "runAsGroup": 1000,
+            "fsGroup": 1000,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "containers": [
+            {
+              "name": "web",
+              "image": "${FILESERVICE_IMAGE}",
+              "imagePullPolicy": "Always",
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "readOnlyRootFilesystem": true,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                }
+              },
+              "env": [
+                {
+                  "name": "SCISERVER_PROPERTIES_FILE",
+                  "value": "/etc/sciserver/application.properties"
+                },
+                {
+                  "name": "SPRING_CONFIG_LOCATION",
+                  "value": "file:/etc/sciserver/application.properties"
+                },
+                {
+                  "name": "SERVER_SERVLET_CONTEXT_PATH",
+                  "value": "${CONTEXT}"
+                },
+                {
+                  "name": "SCISERVER_CONTEXT_PATH",
+                  "value": "${CONTEXT}"
+                },
+                {
+                  "name": "JAVA_TOOL_OPTIONS",
+                  "value": "-XX:MaxRAMPercentage=70.0"
+                }
+              ],
+              "ports": [
+                {
+                  "name": "web",
+                  "containerPort": 8080
+                }
+              ],
+              "startupProbe": {
+                "httpGet": {
+                  "path": "${CONTEXT}/api/ping",
+                  "port": "web"
+                },
+                "periodSeconds": 5,
+                "failureThreshold": 36
+              },
+              "readinessProbe": {
+                "httpGet": {
+                  "path": "${CONTEXT}/api/ping",
+                  "port": "web"
+                },
+                "periodSeconds": 5,
+                "timeoutSeconds": 5
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "100m",
+                  "memory": "256Mi"
+                },
+                "limits": {
+                  "cpu": "1",
+                  "memory": "1Gi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "config",
+                  "mountPath": "/etc/sciserver",
+                  "readOnly": true
+                },
+                {
+                  "name": "data",
+                  "mountPath": "/srv"
+                },
+                {
+                  "name": "tmp",
+                  "mountPath": "/tmp"
+                }
+              ]
+            }
+          ],
+          "volumes": [
+            {
+              "name": "config",
+              "secret": {
+                "secretName": "${OWNER}-toy-config",
+                "items": [
+                  {
+                    "key": "application.properties",
+                    "path": "application.properties"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "data",
+              "nfs": {
+                "server": "${NFS_IP}",
+                "path": "/toy"
+              }
+            },
+            {
+              "name": "tmp",
+              "emptyDir": {
+                "sizeLimit": "128Mi"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -37,7 +37,7 @@ public class FileServiceManager {
 	private final FileServiceRepository repo;
 
 	private static final long URL_VALIDATOR_OPTIONS = UrlValidator.ALLOW_LOCAL_URLS + UrlValidator.NO_FRAGMENTS;
-	private final UrlValidator anyURLValidator = new UrlValidator(URL_VALIDATOR_OPTIONS);
+	private final UrlValidator anyURLValidator = new FileServiceUrlValidator(URL_VALIDATOR_OPTIONS);
 
 	@Autowired
 	public FileServiceManager(FileServiceRepository repo) {
@@ -204,7 +204,7 @@ public class FileServiceManager {
 
 	private void validateFileService(RegisterNewFileServiceModel fileService) {
 		if(!anyURLValidator.isValid(fileService.getApiEndpoint()))
-			throw new RegistrationInvalidException("File service must be a valid https URL.");
+			throw new RegistrationInvalidException("File service must have a valid URL.");
 	}
 
     private void validateServiceVolume(RegisterNewServiceVolumeModel serviceVolume) {
