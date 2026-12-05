@@ -22,8 +22,14 @@ import org.springframework.web.server.ResponseStatusException;
 /** Run-owned account reservations persisted on existing Kubernetes Jobs, not in memory. */
 @Component
 public class AccountBroker {
+    static final String USER_PATTERN = "test_user_(?:[a-f0-9]{22}|[a-f0-9]{32})";
     static final String ANNOTATION = "sciserver-test-account";
     static final java.util.List<String> SCOPES = java.util.List.of("session", "registration", "logout", "lifecycle");
+
+    /** RACM permission-query SQL parameters are varchar(32), including the test_user_ prefix. */
+    static String newUsername() {
+        return "test_user_" + UUID.randomUUID().toString().replace("-", "").substring(0, 22);
+    }
 
     private String annotation(String scope) {
         if (!SCOPES.contains(scope)) {
@@ -120,7 +126,7 @@ public class AccountBroker {
                     || lease.path("contractVersion").asInt() != 1
                     || !id.equals(lease.path("runId").asText())
                     || !job.at("/metadata/uid").asText().equals(lease.path("jobUid").asText())
-                    || !lease.path("username").asText().matches("test_user_[a-f0-9]{32}")
+                    || !lease.path("username").asText().matches(USER_PATTERN)
                     || !lease.path("nonce").asText().matches("[a-f0-9-]{36}")
                     || !lease.path("expiresAt").isIntegralNumber()) {
                 throw new IllegalArgumentException();
@@ -218,7 +224,7 @@ public class AccountBroker {
             if (expires <= clock.millis()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Run account reservation has expired");
             }
-            String username = "test_user_" + UUID.randomUUID().toString().replace("-", "");
+            String username = newUsername();
             provider.assertAbsent(username);
             lease = mapper.createObjectNode().put("contractVersion", "1").put("runId", id)
                     .put("jobUid", job.at("/metadata/uid").asText()).put("username", username)

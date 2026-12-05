@@ -153,6 +153,9 @@ class TestToyFileservice(unittest.TestCase):
     def test_ready(self):
         for actor in self.users:
             with self.subTest(user=actor):
+                self.assertLessEqual(len(self.users[actor]['username']), 32,
+                                     'Legacy toy username exceeds RACM permission-query limit; '
+                                     'remove toy storage, depopulate identities and populate again')
                 roots = self.ok(self.request(actor, 'GET', 'volumes')).json()['rootVolumes']
                 storage = next(root for root in roots if root['name'] == 'Storage')
                 self.assertIn('create', storage['allowedActions'])

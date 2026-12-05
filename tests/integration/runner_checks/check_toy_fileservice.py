@@ -29,6 +29,14 @@ class ToyFileserviceChecks(unittest.TestCase):
         case.racm.assert_not_called()
         self.assertTrue(all(call.args == ('a', 'GET', 'volumes') for call in case.request.call_args_list))
 
+    def test_legacy_long_names_fail_with_reset_instructions_before_querying_permissions(self):
+        case = toy.TestToyFileservice()
+        case.users = {'a': {'username': 'test_user_' + 'a' * 32}}
+        case.request = Mock()
+        with self.assertRaisesRegex(AssertionError, 'remove toy storage, depopulate'):
+            case.test_ready()
+        case.request.assert_not_called()
+
     def test_root_denial_is_a_fixed_broker_probe_not_a_missing_service_token(self):
         case = toy.TestToyFileservice()
         case.users = {'a': {'username': 'test_user_a'}}

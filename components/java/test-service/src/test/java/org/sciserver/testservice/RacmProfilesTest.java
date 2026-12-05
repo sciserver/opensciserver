@@ -71,6 +71,16 @@ class RacmProfilesTest {
     }
 
     @Test
+    void cleanupAcceptsShortNamesAndLegacyNamesButNeverTruncatedLookalikes() throws Exception {
+        String shortened = "test_user_0123456789abcdef012345";
+        sql("UPDATE dbo.t_User SET username='" + shortened + "' WHERE ID=1");
+        profiles.delete(shortened, "keystone-id");
+        assertEquals("absent", profiles.inspect(shortened, "keystone-id").get("state"));
+        assertThrows(ResponseStatusException.class,
+                () -> profiles.delete("test_user_0123456789abcdef0123456", "keystone-id"));
+    }
+
+    @Test
     void toyFileserviceInspectionRequiresExactMarkerEndpointAndCapability() throws Exception {
         sql("CREATE TABLE dbo.t_ResourceContext (ID BIGINT PRIMARY KEY, uuid VARCHAR(128))");
         sql("CREATE TABLE dbo.t_FileService (ID BIGINT PRIMARY KEY, description VARCHAR(128),"

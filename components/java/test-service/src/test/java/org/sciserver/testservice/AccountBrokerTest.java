@@ -107,6 +107,7 @@ class AccountBrokerTest {
         JsonNode retry = restarted.reserve(id, "session", authorization);
         assertEquals(first, retry);
         assertTrue(first.path("username").asText().startsWith("test_user_"));
+        assertEquals(32, first.path("username").asText().length());
         assertFalse(job.toString().contains(first.path("password").asText()));
         assertFalse(job.toString().contains(AccountBroker.capability(settings, id)));
         verify(provider).assertAbsent(first.path("username").asText());

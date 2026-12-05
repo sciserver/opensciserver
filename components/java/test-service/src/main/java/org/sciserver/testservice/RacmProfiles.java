@@ -260,7 +260,7 @@ public class RacmProfiles {
         if (!settings.racmCleanupEnabled) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "RACM cleanup is disabled");
         }
-        if (username == null || !username.matches("test_user_[a-f0-9]{32}")
+        if (username == null || !username.matches(AccountBroker.USER_PATTERN)
                 || keystoneId == null || !keystoneId.matches("[A-Za-z0-9-]{1,128}")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Broker identity required for RACM cleanup");
         }

@@ -48,7 +48,8 @@ No endpoint accepts an arbitrary username or user ID for deletion. The existing
 broker first proves control of an account and persists its exact Keystone IDs.
 Cleanup targets that record and requires both the recorded username and immutable
 Keystone ID to match the RACM person. Only the broker's generated
-`test_user_<32 lowercase hex digits>` identities are accepted. Declarative datasets
+`test_user_` identities with exactly 22 lowercase hex digits (or the legacy
+32-digit suffix) are accepted. Declarative datasets
 with other names/ownership records are future work; a matching prefix alone does
 not authorize deletion through the service.
 

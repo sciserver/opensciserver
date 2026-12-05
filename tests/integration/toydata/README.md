@@ -25,6 +25,14 @@ random suffixes to avoid colliding with existing accounts. Users are ordinary
 users, not administrators. Owners become group owners automatically; listed
 members are invited and accept as themselves with role `MEMBER`.
 
+Actual usernames are `test_user_` plus 22 hexadecimal characters (32 characters
+in total), fitting RACM's existing SQL permission-query parameters. Earlier
+versions generated 42-character names, which those queries truncate. Existing
+accounts retain their recorded names and can still be cleaned up safely. After
+upgrading an affected dataset, remove toy fileservice/storage, depopulate the
+identities, then populate and deploy toy fileservice again. Do not rename saved
+accounts or edit their ownership Secret to shorten them.
+
 A declaration has `name`, `users` (1–6 distinct logical names), and `groups`
 (0–4 entries with `name`, `owner`, `members`). Names are lowercase letters/digits
 and hyphens, beginning with a letter, at most 32 characters. Owners and members

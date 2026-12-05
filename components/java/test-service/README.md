@@ -209,3 +209,9 @@ one deterministic registration on the managed Storage root, verifies the specifi
 root-create denial, and unwinds/verifies absence even if creation unexpectedly
 succeeds or its response is lost. It accepts no URL, username, volume name or
 request body from the caller, and does not create filesystem paths.
+
+New broker and dataset usernames fit RACM's 32-character SQL permission-query
+limit: `test_user_` plus 22 hexadecimal characters. Cleanup and durable broker
+records also accept the legacy 32-hex suffix, so old accounts remain removable.
+Existing datasets need removal/repopulation to adopt the shorter login names;
+credentials and ownership are not silently rewritten.

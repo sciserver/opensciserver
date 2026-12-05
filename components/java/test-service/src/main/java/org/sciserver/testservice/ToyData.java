@@ -248,7 +248,7 @@ public class ToyData {
             ObjectNode users = state.putObject("users");
             for (JsonNode logical : spec.path("users")) {
                 users.putObject(logical.asText())
-                        .put("username", "test_user_" + UUID.randomUUID().toString().replace("-", ""))
+                        .put("username", AccountBroker.newUsername())
                         .put("password", newPassword()).put("state", "reserved");
             }
             ObjectNode groups = state.putObject("groups");

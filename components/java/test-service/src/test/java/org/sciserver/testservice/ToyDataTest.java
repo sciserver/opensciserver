@@ -174,6 +174,7 @@ class ToyDataTest {
         assertEquals("ready", data.populate("admin", spec).getBody().path("state").asText());
         final JsonNode credentials = data.credentials("admin").getBody();
         assertEquals(2, credentials.size());
+        credentials.forEach(user -> assertTrue(user.path("username").asText().length() <= 32));
         assertNotEquals(credentials.get(0).path("password"), credentials.get(1).path("password"));
         data = new ToyData(settings, kube, access, accounts, api, profiles, mapper, fileservice);
         data.populate("admin", spec);
