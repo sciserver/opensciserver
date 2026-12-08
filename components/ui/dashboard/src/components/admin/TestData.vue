@@ -115,6 +115,8 @@ export default {
         if (this.alive) {
           this.error = this.explain(error);
           try { await this.inspect(); } catch (ignored) { /* Retain the original operation error. */ }
+          // Inspection can schedule another deletion; a failed operation requires an explicit retry.
+          clearTimeout(this.storageTimer);
         }
       } finally { if (this.alive) this.busy = false; }
     },

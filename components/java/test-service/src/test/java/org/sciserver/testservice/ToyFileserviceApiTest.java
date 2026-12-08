@@ -103,10 +103,14 @@ class ToyFileserviceApiTest {
                 assertEquals("test_user_generated", resource.at("/privileges/1/scisName").asText());
             }
         }
-        when(http.call(any(), eq("DELETE"), anyString(), anyString(), any()))
+        when(http.call(any(), eq("DELETE"), anyString(), anyString(), any(), any(), eq("stored-service-token")))
                 .thenReturn(new RemoteHttp.Reply(403, "sensitive upstream content"));
         ResponseStatusException failure = assertThrows(ResponseStatusException.class,
-                () -> api.registration("DELETE", "fileservice/owned", "admin", null));
+                () -> api.unregister(mapper.createObjectNode().put("identifier", "owned")
+                        .put("serviceToken", "stored-service-token"), "admin"));
         assertFalse(failure.getReason().contains("sensitive upstream content"));
+        assertFalse(failure.getReason().contains("stored-service-token"));
+        verify(http).call(eq(URI.create("http://racm/test/racm/storem/fileservice/owned")), eq("DELETE"),
+                eq("X-Auth-Token"), eq("admin"), any(), any(), eq("stored-service-token"));
     }
 }

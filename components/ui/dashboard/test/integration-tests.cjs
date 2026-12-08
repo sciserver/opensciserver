@@ -113,6 +113,18 @@ checks.push((async () => {
   sandbox.window.confirm = () => false;
   await component.methods.removeStorage.call(context);
   assert.strictEqual(storageCalls.length, 2, 'Declining storage removal must not issue a request');
+  context.alive = true;
+  context.request = async () => { throw new Error('RACM rejected removal'); };
+  context.explain = () => 'removal failed';
+  let retried = false;
+  context.inspect = async () => {
+    context.storageTimer = setTimeout(() => { retried = true; }, 0);
+  };
+  await component.methods.perform.call(context, 'delete', '/storage');
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.strictEqual(retried, false, 'Inspection after failure must not restart deletion retries');
+  assert.strictEqual(context.error, 'removal failed');
+  assert.strictEqual(context.busy, false);
   console.log('Test Data template, admin header, credential reveal/hiding and stale response checks passed.');
 })());
 

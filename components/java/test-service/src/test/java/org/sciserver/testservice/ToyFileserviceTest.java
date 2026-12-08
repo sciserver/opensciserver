@@ -115,7 +115,7 @@ class ToyFileserviceTest {
             registered = 0;
             return null;
         }).when(api)
-                .registration(eq("DELETE"), anyString(), eq("admin-token"), any());
+                .unregister(any(), eq("admin-token"));
     }
 
     @Test
@@ -139,7 +139,7 @@ class ToyFileserviceTest {
         storage.deploy(state, "admin-token", ignored -> { });
         holdWeb = true;
         assertEquals("removing", storage.remove(state, "admin-token", ignored -> { }).path("state").asText());
-        verify(api, never()).registration(eq("DELETE"), anyString(), anyString(), any());
+        verify(api, never()).unregister(any(), anyString());
         assertTrue(state.has("storage"));
         holdWeb = false;
         finalizer = true;
@@ -171,7 +171,7 @@ class ToyFileserviceTest {
         storage.deploy(state, "admin-token", ignored -> { });
         registered = 56;
         assertThrows(ResponseStatusException.class, () -> storage.remove(state, "admin-token", ignored -> { }));
-        verify(api, never()).registration(eq("DELETE"), anyString(), anyString(), any());
+        verify(api, never()).unregister(any(), anyString());
         assertTrue(state.has("storage"));
     }
 }

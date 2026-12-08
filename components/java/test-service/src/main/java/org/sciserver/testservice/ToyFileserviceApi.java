@@ -36,14 +36,26 @@ public class ToyFileserviceApi {
         this.http = http;
     }
 
-    void registration(String method, String path, String token, JsonNode body) {
+    private void registration(String method, String path, String token, JsonNode body) {
         operation(method, "/storem/" + path, token, body);
     }
 
+    void unregister(JsonNode storage, String token) {
+        operation("DELETE", "/storem/fileservice/" + storage.path("identifier").asText(), token, null,
+                storage.path("serviceToken").asText());
+    }
+
     private void operation(String method, String path, String token, JsonNode body) {
+        operation(method, path, token, body, null);
+    }
+
+    private void operation(String method, String path, String token, JsonNode body, String serviceToken) {
         try {
-            RemoteHttp.Reply result = http.call(URI.create(settings.racmUrl + path),
-                    method, "X-Auth-Token", token, body == null ? null : mapper.writeValueAsString(body));
+            String content = body == null ? null : mapper.writeValueAsString(body);
+            RemoteHttp.Reply result = serviceToken == null
+                    ? http.call(URI.create(settings.racmUrl + path), method, "X-Auth-Token", token, content)
+                    : http.call(URI.create(settings.racmUrl + path), method, "X-Auth-Token", token, content,
+                            null, serviceToken);
             if (result.status < 200 || result.status >= 300) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "Toy fileservice RACM operation failed (HTTP " + result.status + "); state retained for retry");

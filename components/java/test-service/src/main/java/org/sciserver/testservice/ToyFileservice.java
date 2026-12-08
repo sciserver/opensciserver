@@ -321,7 +321,7 @@ public class ToyFileservice {
             return mapper.createObjectNode().put("state", "removing");
         }
         if (registration(storage) > 0) {
-            api.registration("DELETE", "fileservice/" + storage.path("identifier").asText(), token, null);
+            api.unregister(storage, token);
             if (registration(storage) > 0) {
                 throw conflict("Toy fileservice registration remains after deletion");
             }
