@@ -149,7 +149,9 @@ export default {
       const status = error.response && error.response.status;
       if (status === 401) return 'Session expired. Sign in again.';
       if (status === 403) return 'Administrator access is required.';
-      if (status === 409) return 'A run is active, required configuration is missing, or toy identities/storage are not ready.';
+      const message = error.response && error.response.data && error.response.data.message;
+      if (typeof message === 'string' && message.trim()) return `${message.slice(0, 2000)} (HTTP ${status}).`;
+      if (status === 409) return 'Run could not start. Refresh runs and Test Data status, then retry.';
       return status ? `Test-service request failed (HTTP ${status}).` : 'Could not connect to test-service.';
     },
     async refresh() {

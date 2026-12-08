@@ -141,11 +141,19 @@ public class TestHarness {
                         || "fileservice".equals(suite) && fileserviceTests.contains(selectedTest)))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown suite, test or request field");
         }
-        if (settings.harnessImage.isBlank() || (!"full".equals(suite) && !settings.racmCleanupEnabled)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Configure the runner image and RACM cleanup first");
+        if (settings.harnessImage.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Runner image is not configured. Set testService.runnerImage in Helm values");
         }
-        if (jobs().stream().anyMatch(job -> !terminal(job))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A test run is already active");
+        if (!"full".equals(suite) && !settings.racmCleanupEnabled) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "RACM cleanup is disabled. Enable testService.racmCleanup.enabled before running this suite");
+        }
+        JsonNode active = jobs().stream().filter(job -> !terminal(job)).findFirst().orElse(null);
+        if (active != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Run " + active.at("/metadata/labels/sciserver-test-run").asText()
+                    + " is still active. Open it in run history to inspect or cancel it before starting another run");
         }
         JsonNode fixture = "fileservice".equals(suite) ? toy.runnerFixture(null) : null;
         JsonNode reservation = broker.create(requester);

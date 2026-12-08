@@ -12,6 +12,13 @@ Each test row in the dashboard has a **Run test** button; prerequisites are
 included automatically, and the run history identifies the selected test. Suite
 buttons still run all checks in that suite.
 
+Launch failures display the service's specific reason on the Tests tab: an active
+run is identified so it can be inspected or cancelled in run history; missing
+configuration names the Helm setting; toy-data blockers report identity/storage
+state and readiness. Kubernetes failures include the operation, resource path and
+HTTP status without returning credentials or upstream response bodies. If a proxy
+returns no structured reason, the page retains an HTTP-status fallback.
+
 The dashboard **Fileservice** panel runs these checks against the managed toy
 fileservice, not the installation's ordinary fileservice. Populate identities and
 deploy toy storage until ready first. A declared group needs an owner, accepted

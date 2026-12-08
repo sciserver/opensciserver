@@ -66,6 +66,25 @@ class TestHarnessTest {
                 .thenReturn(mapper.createObjectNode().set("items", mapper.createArrayNode().add(pod)));
     }
 
+    @Test
+    void activeRunReasonReachesTheHttpClientWithoutLeakingInternals() throws Exception {
+        job.set("status", mapper.createObjectNode());
+        when(kube.json(eq("GET"), eq(root + "?labelSelector=sciserver-test-harness=" + settings.owner), any()))
+                .thenReturn(mapper.createObjectNode().set("items", mapper.createArrayNode().add(job)));
+        org.springframework.test.web.servlet.MockMvc mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(harness).setControllerAdvice(new RunErrors()).build();
+        String response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/test-runs").header("X-Auth-Token", "admin-session")
+                .contentType("application/json").content("{\"suite\":\"fileservice\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-store"))
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(mapper.readTree(response).path("message").asText().contains(id + " is still active"));
+        assertFalse(response.contains("admin-session"));
+        verify(broker, never()).create(any());
+    }
+
     private ObjectNode report() {
         return mapper.valueToTree(Map.of("contractVersion", "1", "runId", id,
                 "startedAt", "2026-11-23T00:00:00Z", "finishedAt", "2026-11-23T00:00:01Z",

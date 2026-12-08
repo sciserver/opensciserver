@@ -587,11 +587,32 @@ public class ToyData {
     /** Snapshot only ordinary fixture credentials; never expose service or administrator credentials. */
     synchronized JsonNode runnerFixture(String generation) {
         ObjectNode state = load();
-        if (!settings.racmCleanupEnabled || state == null || !"ready".equals(state.path("state").asText())
-                || !"active".equals(state.at("/storage/state").asText())
-                || generation != null && !generation.equals(state.at("/storage/generation").asText())
-                || !"ready".equals(fileservice.inspect(state, this::save).path("state").asText())) {
-            throw conflict("Enable RACM cleanup, populate identities and deploy a ready toy fileservice first");
+        if (!settings.racmCleanupEnabled) {
+            throw conflict("RACM cleanup is disabled. Enable testService.racmCleanup.enabled in Helm values");
+        }
+        if (state == null) {
+            throw conflict("Toy identities are not populated. Open Test Data and select Populate");
+        }
+        if (!"ready".equals(state.path("state").asText())) {
+            throw conflict("Toy identities are " + state.path("state").asText()
+                    + ". Open Test Data and inspect the operation journal before retrying Populate");
+        }
+        if (!state.path("storage").isObject()) {
+            throw conflict("Toy fileservice is not deployed. Open Test Data and deploy toy fileservice/storage");
+        }
+        if (!"active".equals(state.at("/storage/state").asText())) {
+            throw conflict("Toy storage is " + state.at("/storage/state").asText()
+                    + ". Finish its deployment or removal in Test Data before running tests");
+        }
+        if (generation != null && !generation.equals(state.at("/storage/generation").asText())) {
+            throw conflict("Toy storage was replaced since this run was authorized. Start a new run");
+        }
+        JsonNode observed = fileservice.inspect(state, this::save);
+        if (!"ready".equals(observed.path("state").asText())) {
+            throw conflict("Toy fileservice is " + observed.path("state").asText()
+                    + " (NFS ready: " + observed.path("nfsReady").asBoolean()
+                    + ", fileservice ready: " + observed.path("fileserviceReady").asBoolean()
+                    + "). Open Test Data and inspect storage status and pod events");
         }
         ObjectNode result = mapper.createObjectNode();
         result.put("generation", state.at("/storage/generation").asText());

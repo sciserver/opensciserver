@@ -20,6 +20,14 @@ checks.push((async () => {
     .replace("import TestData from './TestData';", 'const TestData = {};')
     .replace('export default', 'module.exports ='), sandbox);
   const component = sandbox.module.exports;
+  const explain = component.methods.explain;
+  assert(explain({ response: { status: 409, data: { message: 'Run abc is still active' } } })
+    .includes('Run abc is still active'));
+  assert(explain({ response: { status: 502, data: { message: 'Kubernetes rejected POST jobs (HTTP 403)' } } })
+    .includes('Kubernetes rejected POST jobs (HTTP 403)'));
+  assert(explain({ response: { status: 409, data: '<html>proxy error</html>' } }).includes('Refresh runs'));
+  assert.strictEqual(explain({ response: { status: 401, data: { message: 'internal detail' } } }),
+    'Session expired. Sign in again.');
   const suites = component.data().suites;
   assert.strictEqual(suites.find(suite => suite.id === 'fileservice').run, 'fileservice');
   const catalog = JSON.parse(fs.readFileSync('../../../tests/integration/contract/catalog.json', 'utf8'));

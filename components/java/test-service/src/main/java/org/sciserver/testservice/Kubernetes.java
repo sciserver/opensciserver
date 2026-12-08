@@ -55,25 +55,31 @@ public class Kubernetes {
 
     /** Perform an API call using the current projected token. */
     public String text(String method, String path, JsonNode body) {
+        String operation = method + " " + path.split("\\?", 2)[0];
         try {
             String token = Files.readString(settings.tokenFile).trim();
             RemoteHttp.Reply response = http.call(URI.create(settings.kubernetes + path), method,
                     "Authorization", "Bearer " + token, body == null ? null : mapper.writeValueAsString(body));
             if (response.status == 404) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kubernetes resource not found");
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kubernetes resource not found: " + operation);
             }
             if (response.status == 409) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Kubernetes resource changed; retry request");
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Kubernetes conflict during " + operation + "; refresh and retry");
             }
             if (response.status < 200 || response.status >= 300) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Kubernetes rejected the request");
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Kubernetes rejected " + operation + " (HTTP " + response.status
+                        + "). Check test-service permissions and resource events");
             }
             return response.body;
         } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kubernetes unavailable");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Kubernetes unavailable during " + operation);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kubernetes request interrupted");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Kubernetes request interrupted during " + operation);
         }
     }
 }
