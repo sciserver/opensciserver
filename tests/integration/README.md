@@ -6,6 +6,24 @@ manually launched pods. The dashboard also provides a lightweight fixed-image
 harness: account lifecycle or full suite, status/logs and the final report from
 pod logs. Catalog discovery and dependency previews remain CLI features.
 
+## Diagnostic logs
+
+Open a run and expand **Service logs**, then select **Load / refresh logs**.
+The administrator-only endpoint fetches current runner, managed toy fileservice
+and RACM container logs from Kubernetes for the run's time window (with 30 seconds
+of context). Excerpts are timestamped and capped at four pods per service, two
+containers per pod and 300 lines / 64 KiB per container. Each source includes a
+copyable `kubectl logs` command and its own unavailable/error message.
+
+These are live excerpts, not archived report attachments: deleted pods, container
+restarts and log rotation can leave gaps. Services may have been redeployed since
+the run, and concurrent requests may appear in the same window. Commands filter
+from the start time but do not impose the excerpt's end time. Known managed
+credentials and common token/password forms are redacted from excerpts; arbitrary
+application output cannot be guaranteed secret-free. Commands retrieve raw logs,
+so review output before sharing. No extra storage or logging infrastructure is
+required, and loading logs does not change the test outcome.
+
 ## Managed toy fileservice suite
 
 Each test row in the dashboard has a **Run test** button; prerequisites are

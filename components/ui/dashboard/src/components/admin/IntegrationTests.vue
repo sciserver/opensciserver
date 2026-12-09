@@ -62,7 +62,23 @@
           </table>
         </template>
         <details><summary>Pod status</summary><pre>{{ current.podStatus || current.conditions }}</pre></details>
-        <details><summary>Raw logs</summary><pre>{{ current.logs }}</pre></details>
+        <details><summary>Raw runner logs</summary><pre>{{ current.logs }}</pre></details>
+        <details>
+          <summary>Service logs</summary>
+          <p>Fetch bounded runner, toy fileservice and RACM logs for this run. Logs may include concurrent requests.</p>
+          <button class="btn btn-default" :disabled="logsBusy" @click="loadLogs">Load / refresh logs</button>
+          <p v-if="logsError" class="alert alert-warning">{{ logsError }}</p>
+          <template v-if="serviceLogs">
+            <p>{{ serviceLogs.since }} — {{ serviceLogs.until }}</p>
+            <p>{{ serviceLogs.note }}</p>
+            <details v-for="(source, index) in serviceLogs.sources" :key="index">
+              <summary>{{ source.service }} — {{ source.pod || 'unavailable' }} {{ source.container }}</summary>
+              <pre v-if="source.command">{{ source.command }}</pre>
+              <p v-if="source.error" class="alert alert-warning">{{ source.error }}</p>
+              <pre v-else>{{ source.logs || 'No retained log lines in this time window.' }}</pre>
+            </details>
+          </template>
+        </details>
       </section>
       </div>
     </template>
@@ -81,6 +97,9 @@ export default {
     runs: [],
     current: null,
     busy: false,
+    logsBusy: false,
+    logsError: '',
+    serviceLogs: null,
     error: '',
     timer: null,
     generation: 0,
@@ -175,7 +194,22 @@ export default {
         if (generation === this.generation) this.error = this.explain(error);
       } finally { this.busy = false; }
     },
-    open(id) { this.stop(); this.current = null; this.poll(id, this.generation); },
+    open(id) {
+      this.stop(); this.current = null; this.serviceLogs = null; this.logsError = ''; this.logsBusy = false;
+      this.poll(id, this.generation);
+    },
+    async loadLogs() {
+      const generation = this.generation;
+      const id = this.current.id;
+      this.logsBusy = true;
+      this.logsError = '';
+      try {
+        const logs = await this.request('get', `/${encodeURIComponent(id)}/logs`);
+        if (generation === this.generation) this.serviceLogs = logs;
+      } catch (error) {
+        if (generation === this.generation) this.logsError = this.explain(error);
+      } finally { if (generation === this.generation) this.logsBusy = false; }
+    },
     async poll(id, generation) {
       try {
         const run = await this.request('get', `/${encodeURIComponent(id)}`);

@@ -331,6 +331,18 @@ public class TestHarness {
         return result;
     }
 
+    /** Retrieve bounded diagnostic excerpts only when an administrator requests them. */
+    @GetMapping("/{id}/logs")
+    public org.springframework.http.ResponseEntity<JsonNode> logs(
+            @RequestHeader(value = "X-Auth-Token", required = false) String token, @PathVariable String id) {
+        access.require(token);
+        JsonNode job = owned(id);
+        JsonNode result = new RunLogs(settings, kube, mapper).collect(job, pods(job), text ->
+                toy.redactLogs(text.replace(token, "[REDACTED]")
+                        .replace(AccountBroker.capability(settings, id), "[REDACTED]")));
+        return org.springframework.http.ResponseEntity.ok().header("Cache-Control", "no-store").body(result);
+    }
+
     /** Suspend execution; broker cleanup waits until the runner pod has stopped. */
     @DeleteMapping("/{id}")
     public JsonNode cancel(@RequestHeader(value = "X-Auth-Token", required = false) String token,

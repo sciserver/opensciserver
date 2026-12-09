@@ -85,6 +85,17 @@ class TestHarnessTest {
         verify(broker, never()).create(any());
     }
 
+    @Test
+    void logEndpointRequiresAdminAndVerifiesRunOwnership() {
+        when(access.require("unauthorized")).thenThrow(new ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Administrator required"));
+        assertThrows(ResponseStatusException.class, () -> harness.logs("unauthorized", id));
+        verify(kube, never()).text(any(), any(), any());
+        ((ObjectNode) job.path("metadata").path("labels")).put("sciserver-test-harness", "another-service");
+        assertThrows(ResponseStatusException.class, () -> harness.logs("admin-session", id));
+        verify(kube, never()).text(any(), any(), any());
+    }
+
     private ObjectNode report() {
         return mapper.valueToTree(Map.of("contractVersion", "1", "runId", id,
                 "startedAt", "2026-11-23T00:00:00Z", "finishedAt", "2026-11-23T00:00:01Z",

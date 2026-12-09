@@ -585,6 +585,11 @@ public class ToyData {
     }
 
     /** Snapshot only ordinary fixture credentials; never expose service or administrator credentials. */
+    synchronized String redactLogs(String text) {
+        ObjectNode state = load();
+        return RunLogs.redactValues(text, state);
+    }
+
     synchronized JsonNode runnerFixture(String generation) {
         ObjectNode state = load();
         if (!settings.racmCleanupEnabled) {

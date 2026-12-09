@@ -58,6 +58,25 @@ checks.push((async () => {
   assert.strictEqual(launch.busy, false);
   assert(source.includes('@click="start(suite.run, test.id)"'));
 
+  const logView = {
+    generation: 0, current: { id: 'selected-run' },
+    request: async (method, path) => {
+      assert.strictEqual(path, '/selected-run/logs');
+      return { sources: [] };
+    },
+  };
+  await component.methods.loadLogs.call(logView);
+  assert.strictEqual(logView.serviceLogs.sources.length, 0);
+  assert.strictEqual(logView.logsBusy, false);
+  let finishLogs;
+  logView.request = () => new Promise(resolve => { finishLogs = resolve; });
+  const loadingLogs = component.methods.loadLogs.call(logView);
+  logView.generation += 1;
+  logView.serviceLogs = null;
+  finishLogs({ sources: ['stale'] });
+  await loadingLogs;
+  assert.strictEqual(logView.serviceLogs, null, 'Old run logs must not appear in another run');
+
   let complete;
   const stale = {
     generation: 0, current: null,
