@@ -15,6 +15,26 @@ import test_toy_fileservice as toy
 
 
 class ToyFileserviceChecks(unittest.TestCase):
+    def test_overwrite_is_explicit_and_creation_keeps_collision_detection(self):
+        case = toy.TestToyFileservice()
+        case.users = {'a': {'username': 'test_user_a'}}
+        case.request = Mock()
+        case.write('a', 'a', 'volume')
+        self.assertEqual(case.request.call_args.kwargs['params'], {'quiet': 'false'})
+        case.write('a', 'a', 'volume', 'updated', overwrite=True)
+        self.assertEqual(case.request.call_args.kwargs['params'], {'quiet': 'true'})
+        self.assertEqual(case.request.call_args.kwargs['data'], 'updated')
+
+    def test_traversal_accepts_only_the_specific_containment_error(self):
+        reason = 'Attempted to access a path outside of the requested volume'
+        for error, expected in (
+                (reason, True), ("Error when getting file 'Storage/a/volume/../../b/file'. " + reason, True),
+                ('Database unavailable', False), ('Unrelated failure: ' + reason, False),
+                ("Error when getting file 'file'. " + reason + ': database failed', False), (None, False)):
+            self.assertEqual(toy.traversal_denied(Mock(status_code=500, json=lambda: {'error': error})), expected)
+        self.assertFalse(toy.traversal_denied(Mock(status_code=500, json=Mock(side_effect=ValueError))))
+        self.assertFalse(toy.traversal_denied(Mock(status_code=200)))
+
     def test_readiness_and_inventory_use_the_public_fileservice_api(self):
         case = toy.TestToyFileservice()
         case.users = {'a': {'username': 'test_user_a'}}

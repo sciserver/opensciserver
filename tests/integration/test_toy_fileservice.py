@@ -1,4 +1,5 @@
 """Black-box toy fileservice checks; only ordinary fixture credentials are used."""
+import re
 import time
 import unittest
 import uuid
@@ -20,6 +21,22 @@ def denied(response):
         return False
     return error in ('Missing required permissions on volume', 'Volume does not exist',
                      'Not allowed to delete user volume on behalf of another user.')
+
+
+def traversal_denied(response):
+    """Recognize the existing API's specific containment error, including its download wrapper."""
+    if denied(response) or response.status_code == 400:
+        return True
+    if response.status_code != 500:
+        return False
+    try:
+        error = response.json().get('error', '')
+    except (ValueError, AttributeError):
+        return False
+    if not isinstance(error, str):
+        return False
+    reason = 'Attempted to access a path outside of the requested volume'
+    return error == reason or re.fullmatch(r"Error when getting file '[^\r\n]*'\. " + re.escape(reason), error) is not None
 
 
 class TestToyFileservice(unittest.TestCase):
@@ -109,8 +126,9 @@ class TestToyFileservice(unittest.TestCase):
         return self.request(actor, 'PATCH', 'share/' + self.path(owner, volume),
                             json=[{'name': entity, 'type': kind, 'allowedActions': actions}])
 
-    def write(self, actor, owner, volume, value='original', file='payload.txt'):
-        return self.request(actor, 'PUT', 'file/' + self.path(owner, volume, file), data=value)
+    def write(self, actor, owner, volume, value='original', file='payload.txt', overwrite=False):
+        return self.request(actor, 'PUT', 'file/' + self.path(owner, volume, file),
+                            params={'quiet': str(overwrite).lower()}, data=value)
 
     def read(self, actor, owner, volume, value='original', file='payload.txt'):
         response = self.ok(self.request(actor, 'GET', 'file/' + self.path(owner, volume, file)))
@@ -122,7 +140,7 @@ class TestToyFileservice(unittest.TestCase):
     def crud(self, actor, owner, volume):
         self.ok(self.write(actor, owner, volume))
         self.read(actor, owner, volume)
-        self.ok(self.write(actor, owner, volume, 'updated'))
+        self.ok(self.write(actor, owner, volume, 'updated', overwrite=True))
         self.read(actor, owner, volume, 'updated')
         self.ok(self.request(actor, 'DELETE', 'data/' + self.path(owner, volume, 'payload.txt')))
         tree = self.ok(self.request(owner, 'GET', 'jsontree/' + self.path(owner, volume))).json()
@@ -132,7 +150,7 @@ class TestToyFileservice(unittest.TestCase):
         self.assertDenied(self.request(actor, 'GET', 'file/' + self.path(owner, volume, 'payload.txt')))
         self.assertDenied(self.request(actor, 'GET', 'jsontree/' + self.path(owner, volume)))
         self.assertDenied(self.write(actor, owner, volume, 'forbidden', file='forbidden.txt'))
-        self.assertDenied(self.write(actor, owner, volume, 'forbidden'))
+        self.assertDenied(self.write(actor, owner, volume, 'forbidden', overwrite=True))
         self.assertDenied(self.request(actor, 'DELETE', 'data/' + self.path(owner, volume, 'payload.txt')))
         self.read(owner, owner, volume)
         tree = self.ok(self.request(owner, 'GET', 'jsontree/' + self.path(owner, volume))).json()
@@ -189,7 +207,7 @@ class TestToyFileservice(unittest.TestCase):
         self.read(actor, owner, volume)
         self.ok(self.request(actor, 'GET', 'jsontree/' + self.path(owner, volume)))
         self.assertDenied(self.write(actor, owner, volume, 'forbidden', file='forbidden.txt'))
-        self.assertDenied(self.write(actor, owner, volume, 'forbidden'))
+        self.assertDenied(self.write(actor, owner, volume, 'forbidden', overwrite=True))
         self.assertDenied(self.request(actor, 'DELETE', 'data/' + self.path(owner, volume, 'payload.txt')))
         self.read(owner, owner, volume)
         tree = self.ok(self.request(owner, 'GET', 'jsontree/' + self.path(owner, volume))).json()
@@ -305,9 +323,7 @@ class TestToyFileservice(unittest.TestCase):
         prepared.url = self.url + '/api/file/' + traversal
         with requests.Session() as session:
             response = session.send(prepared, timeout=30, allow_redirects=False)
-        traversal_error = response.json().get('error') if response.status_code == 500 else None
-        self.assertTrue(denied(response) or response.status_code == 400 or
-                        traversal_error == 'Attempted to access a path outside of the requested volume',
+        self.assertTrue(traversal_denied(response),
                         f'Traversal must be rejected (HTTP {response.status_code})')
         for copy in (True, False):
             # Private source -> own destination; then own source -> private destination.
