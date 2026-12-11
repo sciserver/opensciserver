@@ -66,6 +66,26 @@ class ToyComputeFixtureTest {
     }
 
     @Test
+    void domainCreationUsesCoresForLegacyAdminCpuField() throws Exception {
+        when(sql.discover(generation)).thenReturn(new ComputeRegistrations.Owned(generation, 0, 0, 0));
+        when(sql.node(generation)).thenReturn(0L);
+        when(kube.json(eq("GET"), eq("/api/v1/namespaces/toy-compute/secrets/toy-compute-api"), any()))
+                .thenReturn(mapper.readTree("{\"data\":{\"token\":\"bmFycm93LWNyZWRlbnRpYWw=\"}}"));
+        when(kube.json(eq("GET"), eq("/api/v1/namespaces/toy-compute/serviceaccounts/default"), any()))
+                .thenReturn(mapper.createObjectNode().put("automountServiceAccountToken", false));
+        when(http.call(any(), any(), any(), any(), any(), any(), any(), any())).thenAnswer(call -> {
+            assertEquals("/compute/admin/domain", ((java.net.URI) call.getArgument(0)).getPath());
+            var body = mapper.readTree((String) call.getArgument(4));
+            // RegistryImpl inserts this field directly into DECIMAL(4,1), then
+            // multiplies by 1e9 on read. Sending nanocpus would overflow the column.
+            assertEquals(1, body.path("nanoCpus").asLong());
+            return new RemoteHttp.Reply(503, "stop after inspecting domain request");
+        });
+        assertThrows(ResponseStatusException.class, () -> fixture.deploy(state, "admin", ignored -> { }));
+        verify(http).call(any(), eq("POST"), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void lifecycleUsesOrdinaryCredentialsAndVerifiesCleanupBeforePassing() throws Exception {
         record.put("state", "active").put("domainId", 1).put("imageId", 2).put("clusterId", 3);
         var created = new java.util.concurrent.atomic.AtomicBoolean();

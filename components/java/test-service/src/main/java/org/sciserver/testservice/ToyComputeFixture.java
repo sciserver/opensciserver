@@ -215,8 +215,10 @@ public class ToyComputeFixture {
         String name = name(r);
         String marker = marker(r);
         if (r.path("domainId").asLong() == 0) {
+            // The admin API writes nanoCpus directly to max_cpus (DECIMAL cores),
+            // while registry reads convert cores to nanocpus. Send one core here.
             compute("POST", "/admin/domain", token, mapper.valueToTree(Map.of("name", name, "description", marker,
-                    "max_memory", 134217728, "nanoCpus", 100000000, "maxSessionSecs", 600)));
+                    "max_memory", 134217728, "nanoCpus", 1, "maxSessionSecs", 600)));
             reconcile(r, save, state);
         }
         long domain = r.path("domainId").asLong();
