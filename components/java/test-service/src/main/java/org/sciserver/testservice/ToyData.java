@@ -323,6 +323,9 @@ public class ToyData {
         if (state == null) {
             return reply(mapper.createObjectNode().put("state", "absent"));
         }
+        if (state.path("compute").isObject()) {
+            throw conflict("Remove toy compute before removing toy fileservice/storage");
+        }
         try {
             JsonNode result = fileservice.remove(state, token, this::save);
             journal(state, "fileservice", state.path("spec").path("name").asText(), result.path("state").asText());
@@ -500,6 +503,9 @@ public class ToyData {
         if (state == null) {
             return reply(mapper.createObjectNode().put("state", "absent"));
         }
+        if (state.path("compute").isObject()) {
+            throw conflict("Remove toy compute before depopulating accounts");
+        }
         if (state.path("storage").isObject()) {
             throw conflict("Remove toy fileservice and storage before depopulating accounts");
         }
@@ -585,6 +591,42 @@ public class ToyData {
     }
 
     /** Snapshot only ordinary fixture credentials; never expose service or administrator credentials. */
+    synchronized JsonNode runnerComputeFixture(String generation) {
+        ObjectNode state = load();
+        if (state == null || !"ready".equals(state.path("state").asText())
+                || !"active".equals(state.path("compute").path("state").asText())) {
+            throw conflict("Populate toy identities and deploy toy compute before running its suite");
+        }
+        JsonNode r = state.path("compute");
+        if (generation != null && !generation.equals(r.path("generation").asText())) {
+            throw conflict("Toy compute was replaced; authorize a new test run");
+        }
+        return mapper.createObjectNode().put("generation", r.path("generation").asText())
+                .put("domainId", r.path("domainId").asLong());
+    }
+
+    synchronized JsonNode computeOperation(String operation,
+            java.util.function.BiFunction<ObjectNode, java.util.function.Consumer<ObjectNode>, JsonNode> action) {
+        ObjectNode state = load();
+        if (state == null) {
+            throw conflict("Populate the toy identity dataset before managing compute");
+        }
+        try {
+            JsonNode result = action.apply(state, this::save);
+            if (!List.of("inspect", "reconcile").contains(operation)) {
+                journal(state, "compute", state.path("spec").path("name").asText(), operation + ": "
+                        + result.path("state").asText());
+            }
+            return result;
+        } catch (ResponseStatusException exception) {
+            if (state.path("compute").isObject()) {
+                ((ObjectNode) state.path("compute")).put("lastError", exception.getReason());
+            }
+            journal(state, "compute", state.path("spec").path("name").asText(), "blocked: " + exception.getReason());
+            throw exception;
+        }
+    }
+
     synchronized String redactLogs(String text) {
         ObjectNode state = load();
         return RunLogs.redactValues(text, state);

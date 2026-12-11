@@ -2,7 +2,7 @@
 
 The Java 17 Spring Boot service is being narrowed to toy-data generation and
 unwinding. Account brokerage and administrator authorization remain. Dataset
-operations and the operation journal are not yet implemented. Guarded RACM
+operations and the operation journal are implemented. Guarded RACM
 profile deletion is available as an opt-in broker cleanup step. See the [toy-data design](../../../tests/integration/toydata/README.md).
 
 Generalized catalog discovery, dependency planning and report callbacks/storage
@@ -215,3 +215,27 @@ limit: `test_user_` plus 22 hexadecimal characters. Cleanup and durable broker
 records also accept the legacy 32-hex suffix, so old accounts remain removable.
 Existing datasets need removal/repopulation to adopt the shorter login names;
 credentials and ownership are not silently rewritten.
+
+## Managed toy compute
+
+Test Data provides read-only discovery plus deploy/resume, inspect and remove for
+one fixture-owned compute domain. `GET /api/test-data/compute/preflight` returns
+API statuses/counts; `/api/test-data/compute` supports GET/POST/DELETE and
+`POST /api/test-data/compute/probe` advances a fixed ordinary-user lifecycle check.
+All require administrator authorization and return safe, non-cached views.
+
+Enable `testService.toyCompute.enabled` and `testService.computeCleanup.enabled`
+alongside RACM cleanup. The chart supplies a dedicated namespace and scoped
+credentials; no existing service/client modifications are needed. Compute/RACM
+registration uses existing APIs, with SQL discovery and guarded transactional
+unwinding. Exact ownership survives errors/restarts in the toy dataset Secret.
+
+The Compute test suite runs the same fixed probe through an expiring broker grant:
+`POST /api/broker/compute-runs`, then capability-protected
+`GET /account-broker/{id}/toy-compute` and
+`POST /account-broker/{id}/toy-compute/probe`. These routes accept no arbitrary
+pod names, SQL, account names or executable commands, and expose no admin/DB/API
+credentials. Grants are bound to the compute generation and cannot be substituted
+for fileservice grants. Expired probes are reconciled for cleanup every 30 seconds.
+
+See [deployment steps, exact test claims, cluster assumptions and teardown](../../../tests/integration/toydata/compute/README.md).

@@ -73,3 +73,6 @@ testService:
     tag: <<<VTAG>>>
   runnerImage:
     tag: <<<VTAG>>>
+  toyCompute:
+    image:
+      tag: <<<VTAG>>>

@@ -61,10 +61,10 @@
             </tbody>
           </table>
         </template>
-        <details><summary>Pod status</summary><pre>{{ current.podStatus || current.conditions }}</pre></details>
-        <details><summary>Raw runner logs</summary><pre>{{ current.logs }}</pre></details>
+        <details><summary class="btn btn-default">Pod status</summary><pre>{{ current.podStatus || current.conditions }}</pre></details>
+        <details><summary class="btn btn-default">Raw runner logs</summary><pre>{{ current.logs }}</pre></details>
         <details>
-          <summary>Service logs</summary>
+          <summary class="btn btn-default">Service logs</summary>
           <p>Fetch bounded runner, toy fileservice and RACM logs for this run. Logs may include concurrent requests.</p>
           <button class="btn btn-default" :disabled="logsBusy" @click="loadLogs">Load / refresh logs</button>
           <p v-if="logsError" class="alert alert-warning">{{ logsError }}</p>
@@ -72,7 +72,7 @@
             <p>{{ serviceLogs.since }} — {{ serviceLogs.until }}</p>
             <p>{{ serviceLogs.note }}</p>
             <details v-for="(source, index) in serviceLogs.sources" :key="index">
-              <summary>{{ source.service }} — {{ source.pod || 'unavailable' }} {{ source.container }}</summary>
+              <summary class="btn btn-default">{{ source.service }} — {{ source.pod || 'unavailable' }} {{ source.container }}</summary>
               <pre v-if="source.command">{{ source.command }}</pre>
               <p v-if="source.error" class="alert alert-warning">{{ source.error }}</p>
               <pre v-else>{{ source.logs || 'No retained log lines in this time window.' }}</pre>
@@ -114,6 +114,16 @@ export default {
           name: 'Account creation and deletion',
           description: 'Create a broker-owned account and RACM public profile, verify their expected state, then delete and confirm the Keystone user/project and RACM profile are absent.',
         }],
+      },
+      {
+        id: 'compute',
+        name: 'Compute',
+        run: 'compute',
+        description: 'Run a fixed lifecycle check on the managed toy domain. Requires populated toy identities and active toy compute; no toy fileservice is required yet.',
+        tests: [
+          { id: 'toy-compute.ready', name: 'Compute fixture readiness', description: 'Verify an expiring, generation-bound grant to the managed compute fixture.' },
+          { id: 'toy-compute.lifecycle', name: 'Compute create, execute and delete', description: 'Create as an ordinary toy user, verify a ready workload and fixed calculation/username through internal HTTP, then confirm workload and test-history removal. Ingress, mounts and domain isolation are later checks.' },
+        ],
       },
       {
         id: 'fileservice',
@@ -236,6 +246,8 @@ export default {
 </script>
 
 <style scoped>
+summary.btn { display: inline-block; margin-bottom: 0.5em; cursor: pointer; }
+details { margin-bottom: 0.5em; }
 pre { white-space: pre-wrap; word-break: break-word; max-height: 24em; overflow: auto; }
 button { margin-right: 0.5em; margin-bottom: 0.5em; }
 </style>

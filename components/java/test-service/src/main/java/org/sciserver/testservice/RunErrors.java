@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Return deliberate safe reasons for run failures, never causes, upstream bodies or stack traces. */
-@RestControllerAdvice(assignableTypes = {TestHarness.class, AccountBrokerController.class})
+@RestControllerAdvice(assignableTypes = {TestHarness.class, AccountBrokerController.class, ToyCompute.class})
 public class RunErrors {
     /** Expose only the deliberate reason and status, without caching session-specific diagnostics. */
     @ExceptionHandler(ResponseStatusException.class)

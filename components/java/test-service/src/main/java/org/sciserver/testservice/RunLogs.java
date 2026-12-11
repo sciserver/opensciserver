@@ -48,6 +48,7 @@ final class RunLogs {
 
     private String redact(String text, UnaryOperator<String> secrets) {
         for (String value : List.of(settings.accountAdminPassword, settings.racmJdbcPassword,
+                settings.computeJdbcPassword,
                 java.util.Base64.getEncoder().encodeToString(settings.signingKey))) {
             if (!value.isBlank()) {
                 text = text.replace(value, "[REDACTED]");

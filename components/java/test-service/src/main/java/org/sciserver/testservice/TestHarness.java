@@ -135,10 +135,12 @@ public class TestHarness {
         String suite = request.getOrDefault("suite", "account-lifecycle");
         String selectedTest = request.get("test");
         if (request.size() > 2 || request.keySet().stream().anyMatch(key -> !List.of("suite", "test").contains(key))
-                || suite == null || !List.of("account-lifecycle", "fileservice", "full").contains(suite)
+                || suite == null || !List.of("account-lifecycle", "fileservice", "compute", "full").contains(suite)
                 || request.containsKey("test") && (selectedTest == null
                     || !("account-lifecycle".equals(suite) && "identity.lifecycle".equals(selectedTest)
-                        || "fileservice".equals(suite) && fileserviceTests.contains(selectedTest)))) {
+                        || "fileservice".equals(suite) && fileserviceTests.contains(selectedTest)
+                        || "compute".equals(suite) && List.of("toy-compute.ready", "toy-compute.lifecycle")
+                                .contains(selectedTest)))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown suite, test or request field");
         }
         if (settings.harnessImage.isBlank()) {
@@ -155,7 +157,8 @@ public class TestHarness {
                     "Run " + active.at("/metadata/labels/sciserver-test-run").asText()
                     + " is still active. Open it in run history to inspect or cancel it before starting another run");
         }
-        JsonNode fixture = "fileservice".equals(suite) ? toy.runnerFixture(null) : null;
+        JsonNode fixture = "fileservice".equals(suite) ? toy.runnerFixture(null)
+                : "compute".equals(suite) ? toy.runnerComputeFixture(null) : null;
         JsonNode reservation = broker.create(requester);
         String id = reservation.path("runId").asText();
         if (fixture != null) {
@@ -174,8 +177,8 @@ public class TestHarness {
         } else if ("account-lifecycle".equals(suite)) {
             env.add(Map.of("name", "TEST_IDS", "value", "[\"identity.lifecycle\"]"));
         }
-        if ("fileservice".equals(suite) && selectedTest == null) {
-            env.add(Map.of("name", "TEST_SUITE", "value", "fileservice"));
+        if (List.of("fileservice", "compute").contains(suite) && selectedTest == null) {
+            env.add(Map.of("name", "TEST_SUITE", "value", suite));
         }
         ObjectNode pod = mapper.valueToTree(Map.of("restartPolicy", "Never", "automountServiceAccountToken", false,
                 "securityContext", Map.of("runAsNonRoot", true, "runAsUser", 10001, "runAsGroup", 10001,

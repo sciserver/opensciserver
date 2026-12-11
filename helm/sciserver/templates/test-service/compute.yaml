@@ -1,0 +1,112 @@
+{{- if and .Values.testService.enable .Values.testService.toyCompute.enabled }}
+{{- $owner := printf "%s-test-service" (include "sciserver.fullname" .) | trunc 40 | trimSuffix "-" }}
+{{- $namespace := default (printf "%s-toy-compute" $owner) .Values.testService.toyCompute.namespace }}
+{{- if or (eq $namespace .Release.Namespace) (gt (len $namespace) 63) }}
+{{- fail "toy compute requires a separate namespace of at most 63 characters" }}
+{{- end }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    sciserver-toy-owner: {{ $owner }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: toy-compute-api
+  namespace: {{ $namespace }}
+automountServiceAccountToken: false
+---
+# Compute's existing backend stores a token, not a projected token file.
+# Dedicated namespace-scoped credential; never sent to the test workload/runner.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: toy-compute-api
+  namespace: {{ $namespace }}
+  annotations:
+    kubernetes.io/service-account.name: toy-compute-api
+type: kubernetes.io/service-account-token
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: etc-sciserver-config-files
+  namespace: {{ $namespace }}
+data: {}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: toy-compute-api
+  namespace: {{ $namespace }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "create", "patch", "update", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: toy-compute-api
+  namespace: {{ $namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: toy-compute-api
+    namespace: {{ $namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: toy-compute-api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: toy-compute-observer
+  namespace: {{ $namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["toy-compute-api"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["etc-sciserver-config-files"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    resourceNames: ["default"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps", "batch", "networking.k8s.io", ""]
+    resources: ["deployments", "replicasets", "jobs", "ingresses", "pods", "services"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: toy-compute-observer
+  namespace: {{ $namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ printf "%s-test-service" (include "sciserver.fullname" .) }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: toy-compute-observer
+{{- end }}

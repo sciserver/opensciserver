@@ -6,6 +6,19 @@ manually launched pods. The dashboard also provides a lightweight fixed-image
 harness: account lifecycle or full suite, status/logs and the final report from
 pod logs. Catalog discovery and dependency previews remain CLI features.
 
+## Managed toy compute suite
+
+The Compute panel runs `toy-compute.ready` and `toy-compute.lifecycle`; individual
+runs include prerequisites. Test Data provisions the first managed domain and
+provides a resumable manual lifecycle check. The suite verifies ordinary-user
+creation, a ready workload, a fixed calculation/username over internal HTTP and
+verified workload/history cleanup. Ingress authentication, NFS mounts and domain
+isolation are not claimed yet.
+
+See [setup, per-test claims, cluster assumptions and teardown](toydata/compute/README.md).
+The cases live in [test_toy_compute.py](test_toy_compute.py); reports use the same
+runner contract as the other suites. CLI selects them with `--suite compute`.
+
 ## Diagnostic logs
 
 Open a run and expand **Service logs**, then select **Load / refresh logs**.

@@ -51,7 +51,7 @@ class RunnerChecks(unittest.TestCase):
         loader = unittest.TestLoader()
         for module, cls in [('test_preflight', 'TestPreflight'), ('test_register', 'TestRegister'),
                             ('test_api', 'TestApi'), ('test_logout', 'TestLogout'),
-                            ('test_toy_fileservice', 'TestToyFileservice')]:
+                            ('test_toy_fileservice', 'TestToyFileservice'), ('test_toy_compute', 'TestToyCompute')]:
             case = getattr(importlib.import_module(module), cls)
             methods.extend(f'{module}.{cls}.{name}' for name in loader.getTestCaseNames(case))
         self.assertCountEqual(methods, [t['implementation'] for t in runner.load_catalog()['tests']])

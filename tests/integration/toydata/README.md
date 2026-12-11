@@ -7,13 +7,15 @@ verify the storage backing before integrating its lifecycle into test-service.
 Managed storage deployment: [toy fileservice and ephemeral NFS](fileservice/README.md)
 can now be created and removed from the Test Data pane after identity population.
 The [managed fileservice suite](../README.md#managed-toy-fileservice-suite) checks
-file operations and sharing with temporary data. Persistently seeded contents
-and compute integration remain later steps.
+file operations and sharing with temporary data. Persistently seeded contents remain a later step. The
+[managed compute fixture and suite](compute/README.md) now cover the first
+ordinary-user create/execute/delete lifecycle on the existing cluster.
 
 ## Managed RACM dataset
 
-The test-service now implements the accounts/groups/memberships layer. Managed fileservice deployment is described above; file-content and compute population
-remain planned. The dashboard's **Admin →
+The test-service now implements the accounts/groups/memberships layer. Managed fileservice deployment is described above; the first compute domain and
+lifecycle suite are described in [the compute guide](compute/README.md). Persistently
+seeded file contents remain planned. The dashboard's **Admin →
 Integration Tests → Test Data** tab offers Populate, Inspect, Depopulate and an
 explicit Reveal credentials action. The Tests tab retains the test harness. Existing tests continue using independent
 broker fixtures; the opt-in managed fileservice suite consumes this dataset.
@@ -184,6 +186,10 @@ The NFS export and dedicated backing directory can remain for subsequent runs;
 retaining that infrastructure is distinct from leaving toy volume content behind.
 
 ### 3. Compute: two domains on the existing Kubernetes cluster
+
+See [compute prerequisites and implementation status](compute/README.md) for
+cluster assumptions, backend conventions, API discovery and the registration
+teardown gap.
 
 Configure two dedicated toy compute domains, A and B, using the same Kubernetes
 cluster that hosts SciServer. A domain is logical configuration; neither domain

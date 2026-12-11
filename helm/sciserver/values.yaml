@@ -677,6 +677,22 @@ testService:
     tag: <<<VTAG>>>
   harnessDeadlineSeconds: 600
   toyNfsImage: ghcr.io/kubernetes-sigs/nfs-ganesha:V6.5
+  toyCompute:
+    # Dedicated namespace/RBAC and one small, disposable compute workload image.
+    enabled: false
+    namespace: ""
+    publicUrl: ""
+    image:
+      repository: <<<IMAGE_REPO>>>/toy-compute
+      tag: <<<VTAG>>>
+  computeCleanup:
+    # Opt-in guarded cleanup of exact owned compute registrations; no general SQL endpoint.
+    enabled: false
+    # Blank uses the compute database connection and existing password Secret.
+    jdbcUrl: ""
+    user: ""
+    passwordSecret: ""
+    passwordKey: password
   racmCleanup:
     # Opt-in direct SQL cleanup of broker-owned profiles with no unexpected references.
     enabled: true

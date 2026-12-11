@@ -35,8 +35,33 @@
       <p v-if="storage.endpoint">Endpoint: <code>{{ storage.endpoint }}</code></p>
       <p v-if="storage.state !== 'absent'">Remove storage before depopulating the identity dataset.</p>
       <details v-if="storage.state !== 'absent'">
-        <summary>Deployment and pod diagnostics</summary><pre>{{ storage }}</pre>
+        <summary class="btn btn-default">Deployment and pod diagnostics</summary><pre>{{ storage }}</pre>
       </details>
+    </section>
+    <section>
+      <h4>Toy compute deployment</h4>
+      <p>One fixture-owned domain in a dedicated Kubernetes namespace. Remove compute before toy storage or identities.</p>
+      <button class="btn btn-primary" :disabled="computeBusy || !exists" @click="manageCompute('post')">Deploy / resume compute</button>
+      <button class="btn btn-danger" :disabled="computeBusy || !exists" @click="manageCompute('delete')">Remove toy compute</button>
+      <button class="btn btn-default" :disabled="computeBusy || !exists" @click="manageCompute('get')">Inspect compute</button>
+      <button class="btn btn-default" :disabled="computeBusy || !exists" @click="manageCompute('post', '/probe')">Run / advance lifecycle check</button>
+      <p>The lifecycle check advances on each click: ordinary-user creation, startup, fixed calculation and verified cleanup.
+        Continue until finished. Retained errors and ownership survive service restarts.</p>
+      <pre v-if="computeFixture">{{ computeFixture }}</pre>
+      <h4>Toy compute prerequisites</h4>
+      <p>Read-only discovery of compute admin APIs. Enable the toy compute Helm infrastructure before deployment.</p>
+      <button class="btn btn-default" :disabled="computeBusy" @click="inspectCompute">Check compute prerequisites</button>
+      <p v-if="computeError" class="alert alert-warning">{{ computeError }}</p>
+      <template v-if="compute">
+        <p>{{ compute.message }}</p>
+        <table class="table">
+          <thead><tr><th>Check</th><th>Status</th><th>Details</th></tr></thead>
+          <tbody><tr v-for="check in compute.checks" :key="check.name">
+            <td>{{ check.name }}</td><td>{{ check.status }}</td>
+            <td>{{ check.detail || ('Existing records: ' + check.records) }}</td>
+          </tr></tbody>
+        </table>
+      </template>
     </section>
     <template v-if="exists">
       <h4>Users: recorded state, observed presence and cleanup blockers</h4>
@@ -57,7 +82,7 @@ import axios from 'axios';
 
 export default {
   name: 'TestData',
-  data: () => ({ declaration: '', dataset: null, credentials: null, error: '', busy: false, alive: true, journalVisible: false, storageTimer: null }),
+  data: () => ({ computeFixture: null, compute: null, computeError: '', computeBusy: false, declaration: '', dataset: null, credentials: null, error: '', busy: false, alive: true, journalVisible: false, storageTimer: null }),
   computed: {
     exists() { return this.dataset && this.dataset.state !== 'absent'; },
     storage() { return (this.dataset && this.dataset.storage) || { state: 'absent' }; },
@@ -89,6 +114,27 @@ export default {
       if (response && response.status === 401) return 'Session expired. Sign in again.';
       if (response && response.status === 403) return 'Administrator access is required.';
       return (response && response.data && response.data.message) || 'Operation did not complete. Inspect state and retry; credentials and ownership remain saved.';
+    },
+    async manageCompute(method, suffix = '') {
+      if (method === 'delete' && !window.confirm('Remove the toy compute domain, probe and registrations?')) return;
+      this.computeBusy = true;
+      this.computeError = '';
+      try {
+        const result = await this.request(method, `/compute${suffix}`);
+        if (this.alive) this.computeFixture = result;
+      } catch (error) {
+        if (this.alive) this.computeError = this.explain(error);
+      } finally { if (this.alive) this.computeBusy = false; }
+    },
+    async inspectCompute() {
+      this.computeBusy = true;
+      this.computeError = '';
+      try {
+        const result = await this.request('get', '/compute/preflight');
+        if (this.alive) this.compute = result;
+      } catch (error) {
+        if (this.alive) this.computeError = this.explain(error);
+      } finally { if (this.alive) this.computeBusy = false; }
     },
     async refresh() {
       this.busy = true;
@@ -163,6 +209,8 @@ export default {
 </script>
 
 <style scoped>
+summary.btn { display: inline-block; margin-bottom: 0.5em; cursor: pointer; }
+details { margin-bottom: 0.5em; }
 textarea, code { font-family: monospace; }
 button { margin: 0.5em 0.5em 0.5em 0; }
 pre { white-space: pre-wrap; max-height: 28em; overflow: auto; }

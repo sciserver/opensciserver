@@ -168,7 +168,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--list', action='store_true', help='Print JSON catalog without running tests')
     parser.add_argument('--plan', action='store_true', help='Print resolved JSON selection without running')
-    parser.add_argument('--suite', choices=['fileservice'], help='Run the managed toy fileservice suite')
+    parser.add_argument('--suite', choices=['fileservice', 'compute'], help='Run a managed toy-data suite')
     parser.add_argument('--test', action='append', help='Select a stable test ID; repeatable')
     parser.add_argument('--broker-url', help='Test-service root URL; reserve an independent CLI run')
     parser.add_argument('--admin-token-file', help='File containing the current SciServer administrator token')
@@ -198,11 +198,11 @@ def main(argv=None):
                 raise ValueError('TEST_IDS must be a JSON array of test IDs')
         suite = args.suite or os.environ.get('TEST_SUITE')
         toy_ids = [test['id'] for test in load_catalog()['tests']
-                   if test['id'].startswith('toy-fileservice.')]
+                   if test['id'].startswith(('toy-fileservice.', 'toy-compute.'))]
         if suite:
-            if suite != 'fileservice' or selected is not None:
+            if suite not in ('fileservice', 'compute') or selected is not None:
                 raise ValueError('Select either a suite or individual tests')
-            selected = toy_ids
+            selected = [test_id for test_id in toy_ids if test_id.startswith('toy-' + suite + '.')]
         elif selected is None:
             # Preserve the imported full run: managed toy fixtures require explicit opt-in.
             selected = [test['id'] for test in load_catalog()['tests'] if test['id'] not in toy_ids]
@@ -215,8 +215,13 @@ def main(argv=None):
             return 0
         from broker import Broker
         import testutil
-        needs_toy = any(test['id'] in toy_ids for test in plan['tests'])
-        testutil.BROKER = (Broker.connect(args.broker_url, args.admin_token_file, toy=True) if needs_toy
+        toy_kinds = {kind for kind in ('fileservice', 'compute')
+                     if any(test['id'].startswith('toy-' + kind + '.') for test in plan['tests'])}
+        if len(toy_kinds) > 1:
+            raise ValueError('Run compute and fileservice fixture suites separately; grants have distinct generations')
+        kind = next(iter(toy_kinds), None)
+        testutil.BROKER = (Broker.connect(args.broker_url, args.admin_token_file,
+                                        toy='compute' if kind == 'compute' else True) if kind
                            else Broker.connect(args.broker_url, args.admin_token_file))
         connection = testutil.BROKER
         context = testutil.BROKER.request('GET')

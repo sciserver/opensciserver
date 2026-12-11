@@ -8,6 +8,13 @@ import org.springframework.stereotype.Component;
 /** Deployment-controlled settings; API callers cannot change these. */
 @Component
 public class Settings {
+    final String toyComputeImage;
+    final String toyComputeNamespace;
+    final String toyComputePublicUrl;
+    final boolean computeCleanupEnabled;
+    final String computeJdbcUrl;
+    final String computeJdbcUser;
+    final String computeJdbcPassword;
     final boolean racmCleanupEnabled;
     final String racmJdbcUrl;
     final String racmJdbcUser;
@@ -38,6 +45,14 @@ public class Settings {
 
     /** Read and validate deployment-controlled configuration. */
     public Settings(Environment env) {
+        computeCleanupEnabled = env.getProperty("test.compute-cleanup-enabled", Boolean.class, false);
+        computeJdbcUrl = env.getProperty("test.compute-jdbc-url", "");
+        computeJdbcUser = env.getProperty("test.compute-jdbc-user", "");
+        computeJdbcPassword = env.getProperty("test.compute-jdbc-password", "");
+        if (computeCleanupEnabled && (!computeJdbcUrl.startsWith("jdbc:mysql://")
+                || computeJdbcUser.isBlank() || computeJdbcPassword.isBlank())) {
+            throw new IllegalArgumentException("Compute cleanup requires MySQL connection credentials");
+        }
         racmCleanupEnabled = env.getProperty("test.racm-cleanup-enabled", Boolean.class, false);
         racmJdbcUrl = env.getProperty("test.racm-jdbc-url", "");
         racmJdbcUser = env.getProperty("test.racm-jdbc-user", "");
@@ -65,6 +80,9 @@ public class Settings {
         baseUrl = env.getRequiredProperty("test.base-url");
         racmUrl = env.getRequiredProperty("test.racm-url").replaceAll("/+$", "");
         signingKey = java.util.Base64.getDecoder().decode(env.getRequiredProperty("test.broker-signing-key"));
+        toyComputeImage = env.getProperty("test.toy-compute-image", "");
+        toyComputeNamespace = env.getProperty("test.toy-compute-namespace", "");
+        toyComputePublicUrl = env.getProperty("test.toy-compute-public-url", baseUrl + "/toy-compute/");
         owner = env.getProperty("test.owner", "sciserver-tests");
         kubernetes = URI.create(env.getProperty("test.kubernetes-url", "https://kubernetes.default.svc"));
         tokenFile = Path.of(env.getProperty("test.token-file",

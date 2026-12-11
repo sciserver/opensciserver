@@ -96,6 +96,18 @@ class TestHarnessTest {
         verify(kube, never()).text(any(), any(), any());
     }
 
+    @Test
+    void computeSuiteAndIndividualSelectionUseTheirOwnGenerationGrant() {
+        when(toy.runnerComputeFixture(null)).thenReturn(mapper.createObjectNode().put("generation", "compute-gen"));
+        harness.create("admin-session", Map.of("suite", "compute"));
+        verify(broker).grantToy(id, "compute-gen");
+        var payload = org.mockito.ArgumentCaptor.forClass(JsonNode.class);
+        verify(kube).json(eq("POST"), eq(root), payload.capture());
+        assertTrue(payload.getValue().toString().contains("TEST_SUITE"));
+        assertTrue(payload.getValue().toString().contains("compute"));
+        verify(toy, never()).runnerFixture(any());
+    }
+
     private ObjectNode report() {
         return mapper.valueToTree(Map.of("contractVersion", "1", "runId", id,
                 "startedAt", "2026-11-23T00:00:00Z", "finishedAt", "2026-11-23T00:00:01Z",

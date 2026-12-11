@@ -31,10 +31,18 @@ public class RemoteHttp {
 
     Reply call(URI uri, String method, String authHeader, String token, String body, String contentType,
             String serviceToken) throws IOException, InterruptedException {
+        return call(uri, method, authHeader, token, body, contentType, serviceToken, null);
+    }
+
+    Reply call(URI uri, String method, String authHeader, String token, String body, String contentType,
+            String serviceToken, String description) throws IOException, InterruptedException {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json");
         if (token != null) {
             request.header(authHeader, token);
+        }
+        if (description != null) {
+            request.header("X-Description", description);
         }
         if (serviceToken != null) {
             request.header("X-Service-Auth-ID", serviceToken);

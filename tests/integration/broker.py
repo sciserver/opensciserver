@@ -41,7 +41,8 @@ class Broker:
             admin = Path(token_file).read_text().strip()
             if not admin:
                 raise ValueError('Administrator token file is empty')
-            reservation_path = '/api/broker/toy-runs' if toy else '/api/broker/runs'
+            reservation_path = ('/api/broker/compute-runs' if toy == 'compute' else
+                                '/api/broker/toy-runs' if toy else '/api/broker/runs')
             response = requests.post(root + reservation_path, headers={'X-Auth-Token': admin},
                                      timeout=30, allow_redirects=False)
             if response.status_code != 201:

@@ -284,6 +284,26 @@
       "after": [],
       "implementation": "test_toy_fileservice.TestToyFileservice.test_path_isolation",
       "fixtures": []
+    },
+    {
+      "id": "toy-compute.ready",
+      "name": "Compute fixture readiness",
+      "description": "Verify a scoped grant to the active toy compute generation; no administrator or cluster credentials enter the runner.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_toy_compute.TestToyCompute.test_ready",
+      "fixtures": []
+    },
+    {
+      "id": "toy-compute.lifecycle",
+      "name": "Compute create, execute and delete",
+      "description": "Fixed broker probe creates as an ordinary toy user, observes a ready pod and fixed calculation/username over internal HTTP, then verifies Kubernetes and container-history removal. Does not test ingress, NFS mounts or domain isolation.",
+      "dependsOn": [
+        "toy-compute.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_compute.TestToyCompute.test_lifecycle",
+      "fixtures": []
     }
   ]
 }

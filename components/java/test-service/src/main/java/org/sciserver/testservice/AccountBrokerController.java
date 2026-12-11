@@ -15,6 +15,12 @@ public class AccountBrokerController {
     private final AccountBroker broker;
     private final AdminAccess access;
     private final ToyData toy;
+    private ToyCompute compute;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void compute(ToyCompute value) {
+        compute = value;
+    }
 
     /** Share administrator checks, run capabilities and the managed toy fixture. */
     public AccountBrokerController(AccountBroker broker, AdminAccess access, ToyData toy) {
@@ -74,6 +80,32 @@ public class AccountBrokerController {
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         return ResponseEntity.ok().header("Cache-Control", "no-store")
                 .body(toy.runnerFixture(broker.toyGeneration(id, authorization)));
+    }
+
+    /** CLI compute grants are explicitly distinct from fileservice fixture grants. */
+    @PostMapping("/api/broker/compute-runs")
+    public ResponseEntity<JsonNode> createCompute(
+            @RequestHeader(value = "X-Auth-Token", required = false) String token) {
+        String requester = access.require(token);
+        JsonNode fixture = toy.runnerComputeFixture(null);
+        JsonNode reservation = broker.create(requester);
+        broker.grantToy(reservation.path("runId").asText(), fixture.path("generation").asText());
+        return ResponseEntity.status(201).header("Cache-Control", "no-store").body(reservation);
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/account-broker/{id}/toy-compute")
+    public ResponseEntity<JsonNode> computeFixture(@PathVariable String id,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(toy.runnerComputeFixture(broker.toyGeneration(id, authorization)));
+    }
+
+    /** Only the fixed fixture lifecycle is callable; no arbitrary SQL, pod, user or command input. */
+    @PostMapping("/account-broker/{id}/toy-compute/probe")
+    public ResponseEntity<JsonNode> computeProbe(@PathVariable String id,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(compute.runnerProbe(broker.toyGeneration(id, authorization), id));
     }
 
     /** Only the leased account and one fixed registration can be used by this probe. */

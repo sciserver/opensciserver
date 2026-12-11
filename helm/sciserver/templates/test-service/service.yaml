@@ -138,6 +138,12 @@ spec:
                 secretKeyRef:
                   name: {{ $secretName }}
                   key: signing-key
+            - name: TEST_TOY_COMPUTE_IMAGE
+              value: {{ if .Values.testService.toyCompute.enabled }}{{ printf "%s:%s" .Values.testService.toyCompute.image.repository .Values.testService.toyCompute.image.tag | quote }}{{ else }}""{{ end }}
+            - name: TEST_TOY_COMPUTE_NAMESPACE
+              value: {{ default (printf "%s-toy-compute" ($name | trunc 40 | trimSuffix "-")) .Values.testService.toyCompute.namespace | quote }}
+            - name: TEST_TOY_COMPUTE_PUBLIC_URL
+              value: {{ default (printf "%s/toy-compute/" (include "sciserver.url" (dict "Values" .Values "svc" "") | trimSuffix "/")) .Values.testService.toyCompute.publicUrl | quote }}
             - name: TEST_TOY_NFS_IMAGE
               value: {{ .Values.testService.toyNfsImage | quote }}
             - name: TEST_TOY_FILESERVICE_IMAGE
@@ -183,6 +189,19 @@ spec:
                 secretKeyRef:
                   name: {{ default (printf "%s-racm-db" (include "sciserver.fullname" .)) .Values.testService.racmCleanup.passwordSecret }}
                   key: {{ .Values.testService.racmCleanup.passwordKey }}
+            {{- end }}
+            {{- if .Values.testService.computeCleanup.enabled }}
+            - name: TEST_COMPUTE_CLEANUP_ENABLED
+              value: "true"
+            - name: TEST_COMPUTE_JDBC_URL
+              value: {{ default (printf "jdbc:mysql://%s:%v/%s?useSSL=%s" (default (printf "%s-compute-db" (include "sciserver.fullname" .)) .Values.computeDb.host) (default 3306 .Values.computeDb.port) (default "compute" .Values.computeDb.dbname) (toString (default "false" .Values.computeDb.useSSL))) .Values.testService.computeCleanup.jdbcUrl | quote }}
+            - name: TEST_COMPUTE_JDBC_USER
+              value: {{ default .Values.computeDb.user .Values.testService.computeCleanup.user | quote }}
+            - name: TEST_COMPUTE_JDBC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default (printf "%s-compute-db" (include "sciserver.fullname" .)) .Values.testService.computeCleanup.passwordSecret }}
+                  key: {{ .Values.testService.computeCleanup.passwordKey }}
             {{- end }}
             - name: TEST_SERVICE_CONTEXT_PATH
               value: "/{{ include "sciserver.prefix" . }}test-service"

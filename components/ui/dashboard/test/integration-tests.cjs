@@ -34,6 +34,9 @@ checks.push((async () => {
   const toyIds = catalog.tests.filter(test => test.id.startsWith('toy-fileservice.')).map(test => test.id);
   const shownIds = Array.from(suites.find(suite => suite.id === 'fileservice').tests, test => test.id);
   assert.deepStrictEqual(shownIds.sort(), toyIds.sort(), 'Fileservice panel must list every implemented check');
+  const computeIds = Array.from(suites.find(suite => suite.id === 'compute').tests, test => test.id);
+  assert.deepStrictEqual(computeIds.sort(), catalog.tests.filter(test => test.id.startsWith('toy-compute.'))
+    .map(test => test.id).sort());
   suites.forEach(suite => {
     assert(suite.description.trim());
     suite.tests.forEach(test => assert(test.description.trim()));
@@ -112,6 +115,16 @@ checks.push((async () => {
   assert.strictEqual(calls[0].url, '/test/test-service/api/test-data');
   assert.strictEqual(calls[0].headers['X-Auth-Token'], 'current-admin');
   assert(!calls.some(call => call.url.endsWith('/credentials')), 'Inspection must not fetch passwords');
+  await component.methods.inspectCompute.call(context);
+  assert.strictEqual(calls[calls.length - 1].url, '/test/test-service/api/test-data/compute/preflight');
+  assert.strictEqual(calls[calls.length - 1].method, 'get');
+  assert.strictEqual(context.computeBusy, false);
+  assert.strictEqual(context.compute.state, 'absent');
+  await component.methods.manageCompute.call(context, 'post');
+  assert.strictEqual(calls[calls.length - 1].url, '/test/test-service/api/test-data/compute');
+  await component.methods.manageCompute.call(context, 'post', '/probe');
+  assert.strictEqual(calls[calls.length - 1].url, '/test/test-service/api/test-data/compute/probe');
+  assert.strictEqual(context.computeBusy, false);
   context.request = async (method, suffix) => { calls.push({ method, suffix }); return [{ password: 'revealed' }]; };
   await component.methods.reveal.call(context);
   assert.strictEqual(context.credentials[0].password, 'revealed');
