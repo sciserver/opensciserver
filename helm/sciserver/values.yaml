@@ -679,7 +679,7 @@ testService:
   toyNfsImage: ghcr.io/kubernetes-sigs/nfs-ganesha:V6.5
   toyCompute:
     # Dedicated namespace/RBAC and one small, disposable compute workload image.
-    enabled: false
+    enabled: true
     namespace: ""
     publicUrl: ""
     image:
@@ -687,7 +687,7 @@ testService:
       tag: <<<VTAG>>>
   computeCleanup:
     # Opt-in guarded cleanup of exact owned compute registrations; no general SQL endpoint.
-    enabled: false
+    enabled: true
     # Blank uses the compute database connection and existing password Secret.
     jdbcUrl: ""
     user: ""
