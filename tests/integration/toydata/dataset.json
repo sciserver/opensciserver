@@ -1,0 +1,8 @@
+{
+  "name": "basic",
+  "users": ["alice", "bob", "carol"],
+  "groups": [
+    {"name": "team-a", "owner": "alice", "members": ["bob"]},
+    {"name": "team-b", "owner": "carol", "members": ["bob"]}
+  ]
+}

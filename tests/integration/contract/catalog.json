@@ -1,0 +1,309 @@
+{
+  "contractVersion": "1",
+  "tests": [
+    {
+      "id": "preflight.login",
+      "name": "preflight / login",
+      "description": "Exercise preflight.login.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_preflight.TestPreflight.test_login_portal",
+      "fixtures": []
+    },
+    {
+      "id": "preflight.dashboard",
+      "name": "preflight / dashboard",
+      "description": "Exercise preflight.dashboard.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_preflight.TestPreflight.test_dashboard",
+      "fixtures": []
+    },
+    {
+      "id": "preflight.compute",
+      "name": "preflight / compute",
+      "description": "Exercise preflight.compute.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_preflight.TestPreflight.test_compute",
+      "fixtures": []
+    },
+    {
+      "id": "identity.register",
+      "name": "identity / register",
+      "description": "Exercise normal registration using a dedicated broker reservation.",
+      "dependsOn": [
+        "preflight.login"
+      ],
+      "after": [],
+      "implementation": "test_register.TestRegister.test_register",
+      "fixtures": []
+    },
+    {
+      "id": "identity.token",
+      "name": "identity / token",
+      "description": "Exercise identity.token.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_register.TestRegister.test_token",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "fileservice.volumes",
+      "name": "fileservice / volumes",
+      "description": "Verify Storage/persistent and Temporary/scratch volumes.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_api.TestApi.test_fileservice_basic_volumes",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "fileservice.upload",
+      "name": "fileservice / upload",
+      "description": "Exercise fileservice.upload.",
+      "dependsOn": [
+        "fileservice.volumes"
+      ],
+      "after": [],
+      "implementation": "test_api.TestApi.test_fileservice_upload_file",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "fileservice.tree",
+      "name": "fileservice / tree",
+      "description": "Exercise fileservice.tree.",
+      "dependsOn": [
+        "fileservice.volumes"
+      ],
+      "after": [],
+      "implementation": "test_api.TestApi.test_fileservice_tree",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "racm.user",
+      "name": "racm / user",
+      "description": "Exercise racm.user.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_api.TestApi.test_racm_user",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "racm.create-group",
+      "name": "racm / create group",
+      "description": "Exercise racm.create-group.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_api.TestApi.test_racm_create_group",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "racm.public-privacy",
+      "name": "racm / public privacy",
+      "description": "Exercise racm.public-privacy.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_api.TestApi.test_racm_public_no_info_leak",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "identity.public-privacy",
+      "name": "identity / public privacy",
+      "description": "Exercise identity.public-privacy.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_api.TestApi.test_login_portal_public_user_endpoints_no_info_leak",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "identity.validate",
+      "name": "identity / validate",
+      "description": "Exercise identity.validate.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_api.TestApi.test_token_validation",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "compute.create-container",
+      "name": "compute / create container",
+      "description": "Create a notebook container in an accessible compute domain.",
+      "dependsOn": [
+        "preflight.compute"
+      ],
+      "after": [],
+      "implementation": "test_api.TestApi.test_compute_create_container",
+      "fixtures": [
+        "session"
+      ]
+    },
+    {
+      "id": "identity.logout",
+      "name": "identity / logout",
+      "description": "Log out an isolated brokered session.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_logout.TestLogout.test_logout",
+      "fixtures": [
+        "logout"
+      ]
+    },
+    {
+      "id": "identity.revoked-token",
+      "name": "identity / revoked token",
+      "description": "Exercise identity.revoked-token.",
+      "dependsOn": [
+        "identity.logout"
+      ],
+      "after": [],
+      "implementation": "test_logout.TestLogout.test_post_logout_token",
+      "fixtures": [
+        "logout"
+      ]
+    },
+    {
+      "id": "identity.lifecycle",
+      "name": "Account creation and deletion",
+      "description": "Create a broker-owned account and public RACM profile, then verify Keystone user/project and RACM profile deletion. Requires RACM cleanup enabled.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_register.TestRegister.test_account_lifecycle",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.ready",
+      "name": "Fixture readiness",
+      "description": "Verify that the declared toy group has an owner, member and outsider, and that ordinary toy users have root create permission.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_ready",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.volume-creation",
+      "name": "Volume creation permissions",
+      "description": "Each toy user can create a private volume; a fixed broker probe verifies the specific root-create denial for an ungranted account without exposing the service token.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_volume_creation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.owner-crud",
+      "name": "Owner file operations",
+      "description": "Each owner can create, read, overwrite and delete files, checking exact contents.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_owner_crud",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.private-isolation",
+      "name": "Private volume isolation",
+      "description": "Every other toy user is denied private file read/list/create/update/delete; original contents remain unchanged.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_private_isolation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.group-sharing",
+      "name": "Group sharing",
+      "description": "For each declared group with an outsider, a member has read/write access, an outsider is denied, and read-only shares deny mutations.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_group_sharing",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.individual-sharing",
+      "name": "Individual sharing",
+      "description": "A named recipient has granted read/write access, unrelated users are denied, and reducing the grant to read denies writes.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_individual_sharing",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.revocation",
+      "name": "Share and membership revocation",
+      "description": "Removing temporary group membership revokes write access while an independent direct read grant survives; removing that grant denies access.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_revocation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.grant-isolation",
+      "name": "Sharing privilege boundaries",
+      "description": "Read/write recipients cannot grant access to another user or delete the owner\u2019s volume.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_grant_isolation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-fileservice.path-isolation",
+      "name": "Path and copy/move isolation",
+      "description": "Encoded traversal and copy/move in either direction cannot bypass private-volume permissions; source and destination contents are preserved.",
+      "dependsOn": [
+        "toy-fileservice.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_fileservice.TestToyFileservice.test_path_isolation",
+      "fixtures": []
+    },
+    {
+      "id": "toy-compute.ready",
+      "name": "Compute fixture readiness",
+      "description": "Verify a scoped grant to the active toy compute generation; no administrator or cluster credentials enter the runner.",
+      "dependsOn": [],
+      "after": [],
+      "implementation": "test_toy_compute.TestToyCompute.test_ready",
+      "fixtures": []
+    },
+    {
+      "id": "toy-compute.lifecycle",
+      "name": "Compute create, execute and delete",
+      "description": "Fixed broker probe creates as an ordinary toy user, observes a ready pod and fixed calculation/username over internal HTTP, then verifies Kubernetes and container-history removal. Does not test ingress, NFS mounts or domain isolation.",
+      "dependsOn": [
+        "toy-compute.ready"
+      ],
+      "after": [],
+      "implementation": "test_toy_compute.TestToyCompute.test_lifecycle",
+      "fixtures": []
+    }
+  ]
+}
