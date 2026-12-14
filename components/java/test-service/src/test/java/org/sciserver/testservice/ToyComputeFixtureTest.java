@@ -163,14 +163,19 @@ class ToyComputeFixtureTest {
             throw new AssertionError("Unexpected duplicate registration: " + path);
         });
         when(racm.queryUserResources("admin")).thenReturn(new org.sciserver.racm.utils.model.NativeQueryResult(
-                "resourceContextUUID,resourceuuid,resourceType", List.<Object[]>of(
-                        new Object[] {"context-id", "image-id", "DockerComputeDomain.DockerImage"})));
+                "resourceContextUUID,resourceuuid,resourceType,action", List.<Object[]>of(
+                        new Object[] {"context-id", "image-id", "DockerImage", "grant"},
+                        new Object[] {"context-id", "image-id", "DockerImage", "createContainer"},
+                        new Object[] {"other-context", "other-image", "DockerImage", "grant"})));
         when(racm.getPrivileges("image-id", "admin"))
                 .thenReturn(mapper.readTree("{\"roles\":[],\"privileges\":[]}"));
         var view = fixture.deploy(state, "admin", ignored -> { });
         assertEquals("active", view.path("state").asText());
         assertFalse(view.toString().contains("narrow-credential"));
         assertFalse(state.toString().contains("narrow-credential"));
+        verify(racm).getPrivileges("image-id", "admin");
+        verify(racm, never()).getPrivileges("other-image", "admin");
+        verify(http).call(any(), eq("POST"), any(), any(), any(), any(), any(), any());
     }
 
     @Test

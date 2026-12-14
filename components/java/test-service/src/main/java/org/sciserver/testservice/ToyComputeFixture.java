@@ -326,15 +326,16 @@ public class ToyComputeFixture {
             int context = columns.indexOf("resourceContextUUID");
             int type = columns.indexOf("resourceType");
             int uuid = columns.indexOf("resourceuuid");
-            int found = 0;
+            java.util.Set<String> found = new java.util.HashSet<>();
             if (context < 0 || type < 0 || uuid < 0) {
                 throw new IllegalStateException();
             }
             for (JsonNode row : table.path("rows")) {
                 if (r.path("racmUUID").asText().equals(row.get(context).asText())
-                        && "DockerComputeDomain.DockerImage".equals(row.get(type).asText())
-                        && r.path("imageUUID").asText().equals(row.get(uuid).asText())) {
-                    found++;
+                        && "DockerImage".equals(row.get(type).asText())
+                        && r.path("imageUUID").asText().equals(row.get(uuid).asText())
+                        // userActions returns a row per action, not per resource.
+                        && found.add(row.get(uuid).asText())) {
                     ObjectNode privileges = (ObjectNode) racm.getPrivileges(row.get(uuid).asText(), token);
                     for (JsonNode user : state.path("users")) {
                         ObjectNode grant = mapper.createObjectNode().put("actionName", "createContainer")
@@ -352,7 +353,7 @@ public class ToyComputeFixture {
                     api(settings.racmUrl, "POST", "/rest/resources", token, privileges, null);
                 }
             }
-            if (found != 1) {
+            if (found.size() != 1) {
                 throw new IllegalStateException();
             }
         } catch (ResponseStatusException exception) {
