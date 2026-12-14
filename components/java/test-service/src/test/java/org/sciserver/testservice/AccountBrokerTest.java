@@ -88,6 +88,38 @@ class AccountBrokerTest {
     }
 
     @Test
+    void toyGrantRetriesStatusConflictWithFreshVersion() {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        when(kube.json(eq("PATCH"), eq(path), any())).thenAnswer(call -> {
+            JsonNode patch = call.getArgument(2);
+            assertEquals("job-uid", patch.at("/metadata/uid").asText());
+            if (attempts.getAndIncrement() == 0) {
+                ((ObjectNode) job.path("metadata")).put("resourceVersion", "2");
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+            }
+            assertEquals("2", patch.at("/metadata/resourceVersion").asText());
+            ((ObjectNode) job.at("/metadata/annotations")).put("sciserver-test-toy-generation", "generation");
+            return job.deepCopy();
+        });
+        broker.grantToy(id, "generation");
+        assertEquals(2, attempts.get());
+        assertEquals("generation", broker.toyGeneration(id, authorization));
+        broker.grantToy(id, "generation");
+        assertEquals(2, attempts.get());
+    }
+
+    @Test
+    void toyGrantConflictDoesNotOverwriteAnotherGrant() {
+        when(kube.json(eq("PATCH"), eq(path), any())).thenAnswer(call -> {
+            ((ObjectNode) job.at("/metadata/annotations")).put("sciserver-test-toy-generation", "other");
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        });
+        assertThrows(ResponseStatusException.class, () -> broker.grantToy(id, "generation"));
+        assertEquals("other", job.at("/metadata/annotations/sciserver-test-toy-generation").asText());
+        verify(kube).json(eq("PATCH"), eq(path), any());
+    }
+
+    @Test
     void toyAccessRequiresExplicitGrantValidCapabilityAndOpenUnexpiredRun() {
         assertThrows(ResponseStatusException.class, () -> broker.toyGeneration(id, authorization));
         ((ObjectNode) job.at("/metadata/annotations")).put("sciserver-test-toy-generation", "generation");

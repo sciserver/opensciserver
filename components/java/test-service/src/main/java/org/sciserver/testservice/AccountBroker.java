@@ -171,10 +171,33 @@ public class AccountBroker {
 
     /** Administrator orchestration explicitly grants access to one toy-storage generation. */
     synchronized void grantToy(String id, String generation) {
-        JsonNode record = job(id);
-        kube.json("PATCH", path(id), mapper.valueToTree(Map.of("metadata", Map.of(
-                "resourceVersion", record.at("/metadata/resourceVersion").asText(),
-                "annotations", Map.of("sciserver-test-toy-generation", generation)))));
+        String uid = job(id).at("/metadata/uid").asText();
+        if (uid.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Broker run identity is missing");
+        }
+        for (int attempt = 0; attempt < 3; attempt++) {
+            JsonNode record = job(id);
+            String existing = record.at("/metadata/annotations/sciserver-test-toy-generation").asText();
+            if (!uid.equals(record.at("/metadata/uid").asText()) || closed(record)
+                    || !existing.isBlank() && !generation.equals(existing)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Broker run identity or toy grant changed");
+            }
+            if (generation.equals(existing)) {
+                return;
+            }
+            try {
+                kube.json("PATCH", path(id), mapper.valueToTree(Map.of("metadata", Map.of(
+                        "uid", uid, "resourceVersion", record.at("/metadata/resourceVersion").asText(),
+                        "annotations", Map.of("sciserver-test-toy-generation", generation)))));
+                return;
+            } catch (ResponseStatusException exception) {
+                // Job-controller status writes also change resourceVersion. Re-read
+                // and validate ownership rather than replaying the stale patch.
+                if (exception.getStatus() != HttpStatus.CONFLICT || attempt == 2) {
+                    throw exception;
+                }
+            }
+        }
     }
 
     /** A normal account capability cannot read the shared toy users. */
