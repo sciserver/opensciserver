@@ -56,6 +56,55 @@ class ComputeRegistrationsTest {
         }
     }
 
+    private void bookkeeping() throws Exception {
+        sql("CREATE TABLE node(id BIGINT PRIMARY KEY, name VARCHAR(50), description VARCHAR(255),"
+                + "domain_id BIGINT REFERENCES domain(id))");
+        sql("CREATE TABLE slot(id BIGINT PRIMARY KEY, node_id BIGINT REFERENCES node(id), port_number INT)");
+        sql("INSERT INTO node VALUES(4,'test_compute_" + generation.replace("-", "")
+                + "','test-service toy compute sciserver-tests " + generation + "',1)");
+        sql("INSERT INTO slot VALUES(5,4,18001),(6,4,18002),(7,4,18003),(8,4,18004)");
+    }
+
+    @Test
+    void slotDiscoveryReadsOwnedRowsAndRejectsChangedOwnership() throws Exception {
+        bookkeeping();
+        assertEquals(java.util.Set.of(18001, 18002, 18003, 18004), cleanup.slots(owned, 4));
+        sql("UPDATE node SET description='foreign' WHERE id=4");
+        assertThrows(ResponseStatusException.class, () -> cleanup.slots(owned, 4));
+    }
+
+    @Test
+    void unusedDuplicateSlotsCanBeRemovedButNotAdoptedForDeployment() throws Exception {
+        bookkeeping();
+        sql("INSERT INTO slot VALUES(9,4,18001),(10,4,18002),(11,4,18003),(12,4,18004)");
+        assertThrows(ResponseStatusException.class, () -> cleanup.slots(owned, 4));
+        cleanup.unwind(owned, 4, true);
+        assertEquals(0, count("slot"));
+        assertEquals(0, count("node"));
+        assertEquals(0, count("domain"));
+        cleanup.unwind(owned, 4, true);
+    }
+
+    @Test
+    void referencedDuplicateSlotsBlockRemovalAndRollback() throws Exception {
+        bookkeeping();
+        sql("INSERT INTO slot VALUES(9,4,18001)");
+        sql("CREATE TABLE future_usage(id BIGINT PRIMARY KEY, slot_id BIGINT REFERENCES slot(id) ON DELETE CASCADE)");
+        sql("INSERT INTO future_usage VALUES(1,9)");
+        assertThrows(ResponseStatusException.class, () -> cleanup.unwind(owned, 4, true));
+        assertEquals(5, count("slot"));
+        assertEquals(1, count("node"));
+        assertEquals(1, count("domain"));
+    }
+
+    @Test
+    void unexpectedSlotPortStillBlocksRemoval() throws Exception {
+        bookkeeping();
+        sql("INSERT INTO slot VALUES(9,4,19000)");
+        assertThrows(ResponseStatusException.class, () -> cleanup.unwind(owned, 4, true));
+        assertEquals(5, count("slot"));
+    }
+
     @Test
     void previewRollsBackAndDeletionCanBeRetried() throws Exception {
         cleanup.unwind(owned, false);

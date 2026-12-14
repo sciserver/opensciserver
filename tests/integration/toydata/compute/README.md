@@ -180,3 +180,9 @@ Kubernetes, MySQL and RACM SQL Server cannot share one transaction. Durable stat
 therefore remains until all phases finish, and retries verify prior work. The
 operation journal records progress/blockers; a service restart does not constitute
 successful cleanup. Existing compute/RACM services and client libraries are unchanged.
+
+Slot reconciliation reads the verified fixture-owned node's database rows because
+compute's legacy `GET /admin/slots` omits the last node. Deployment creates only
+missing ports. Removal accepts duplicate ports within 18001–18004 left by earlier
+retries, but checks every slot for references before deletion; unexpected ports
+or references block cleanup and roll back the database transaction.

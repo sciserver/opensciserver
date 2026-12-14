@@ -258,17 +258,7 @@ public class ToyComputeFixture {
     }
 
     private void ensureSlots(ObjectNode r, String token) {
-        java.util.Set<Integer> present = new java.util.HashSet<>();
-        for (JsonNode slot : compute("GET", "/admin/slots", token, null)) {
-            if (slot.path("node_id").asLong() == r.path("nodeId").asLong()) {
-                for (JsonNode value : slot.path("port_numbers")) {
-                    int port = value.asInt();
-                    if (port < 18001 || port > 18004 || !present.add(port)) {
-                        throw conflict("Unexpected compute bookkeeping slots");
-                    }
-                }
-            }
-        }
+        java.util.Set<Integer> present = sql.slots(owned(r), r.path("nodeId").asLong());
         java.util.List<Integer> missing = List.of(18001, 18002, 18003, 18004).stream()
                 .filter(port -> !present.contains(port)).toList();
         if (!missing.isEmpty()) {

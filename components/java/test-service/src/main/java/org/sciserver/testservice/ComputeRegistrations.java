@@ -217,6 +217,28 @@ public class ComputeRegistrations {
         }
     }
 
+    /** The legacy GET /admin/slots omits its last node; read exact owned rows instead. */
+    java.util.Set<Integer> slots(Owned record, long nodeId) {
+        try (Connection c = connections.open()) {
+            if (!owned(c, "node", nodeId, record)) {
+                throw conflict("Compute bookkeeping node disappeared");
+            }
+            java.util.Set<Integer> ports = new java.util.HashSet<>();
+            try (PreparedStatement s = query(c, "SELECT port_number FROM slot WHERE node_id=?", nodeId);
+                    ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    int port = r.getInt(1);
+                    if (port < 18001 || port > 18004 || !ports.add(port)) {
+                        throw conflict("Unexpected compute bookkeeping slots; remove and recreate toy compute");
+                    }
+                }
+            }
+            return ports;
+        } catch (SQLException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Compute slot discovery unavailable");
+        }
+    }
+
     private void bookkeeping(Connection c, Owned record, long nodeId) throws SQLException {
         if (nodeId == 0) {
             return;
@@ -224,12 +246,11 @@ public class ComputeRegistrations {
         if (!owned(c, "node", nodeId, record)) {
             return;
         }
-        java.util.Set<Integer> ports = new java.util.HashSet<>();
         java.util.List<Long> slots = new java.util.ArrayList<>();
         try (PreparedStatement s = query(c, "SELECT id,port_number FROM slot WHERE node_id=? FOR UPDATE", nodeId);
                 ResultSet r = s.executeQuery()) {
             while (r.next()) {
-                if (!ports.add(r.getInt(2)) || r.getInt(2) < 18001 || r.getInt(2) > 18004) {
+                if (r.getInt(2) < 18001 || r.getInt(2) > 18004) {
                     throw conflict("Unexpected compute bookkeeping slots");
                 }
                 slots.add(r.getLong(1));

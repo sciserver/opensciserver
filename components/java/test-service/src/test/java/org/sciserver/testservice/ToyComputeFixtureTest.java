@@ -60,6 +60,7 @@ class ToyComputeFixtureTest {
                 .put("publicUrl", "http://example.test/toy-compute/");
         when(sql.discover(generation)).thenReturn(owned);
         when(sql.node(generation)).thenReturn(4L);
+        when(sql.slots(owned, 4)).thenReturn(java.util.Set.of(18001, 18002, 18003, 18004));
         when(sql.containers(owned)).thenReturn(List.of());
         when(kube.json(eq("GET"), anyString(), any())).thenReturn(mapper.createObjectNode()
                 .set("items", mapper.createArrayNode()));
