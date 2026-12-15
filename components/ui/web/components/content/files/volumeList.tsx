@@ -1,4 +1,4 @@
-import { FC, useState } from 'react';
+import { FC, Fragment, useState } from 'react';
 import styled from 'styled-components';
 import { ButtonBase } from '@mui/material';
 import { VolumeType } from 'src/graphql/typings';
@@ -21,11 +21,11 @@ type Props = {
   pick?: { selectedKey: string | null; isDisabled: (row: VolumeRow) => boolean; onSelect: (row: VolumeRow) => void };
 };
 
-// The icon (or the circle that selects) comes first, the ⋮ menu is last. The access column shares the free width like the
-// others, and its chips wrap onto another line when it is narrow.
+// The icon (or the circle that selects) comes first and the ⋮ menu follows the name. The access column shares the free
+// width like the others, and its chips wrap onto another line when it is narrow.
 const columnsFor = (isData: boolean, isPick: boolean): string => {
-  const info = isData ? 'minmax(0,2fr) minmax(0,3fr) minmax(120px,1.4fr)' : 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(120px,1.4fr)';
-  return `36px ${info}${isPick ? '' : ' 36px'}`;
+  const rest = isData ? 'minmax(0,3fr)' : 'minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)';
+  return `36px minmax(0,2fr)${isPick ? '' : ' 36px'} ${rest} minmax(120px,1.4fr)`;
 };
 
 const Styled = styled.div<{ $columns: string }>`
@@ -98,10 +98,12 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
       <div className="list-header" role="row">
         <span />
         {sortable.map(({ key, label }) => (
-          <SortHeader key={key} label={label} active={sortKey === key} direction={direction} onClick={() => onSort(key)} />
+          <Fragment key={key}>
+            <SortHeader label={label} active={sortKey === key} direction={direction} onClick={() => onSort(key)} />
+            {key === 'name' && !pick && <span />}
+          </Fragment>
         ))}
         <span className="header-label" title="What you are allowed to do with each volume">Access</span>
-        {!pick && <span />}
       </div>
       <div className="list-body">
         {rows.map((row) => {
@@ -147,13 +149,6 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
                 {row.shared && <Tag>Shared</Tag>}
                 {row.sharedWithMe && <Tag>Shared with you</Tag>}
               </div>
-              {!isData && <span className={`text-cell${dim}`}>{row.rootVolume}</span>}
-              {!isData && <span className={`text-cell${dim}`}>{row.owner}</span>}
-              <span className={`text-cell description${dim}`}>{row.description}</span>
-              {/* The access chips only say what the user may do. They are not controls, so a click on them does nothing (it must not open the volume). */}
-              <span className={`access-cell${dim}`} role="presentation" onClick={(event) => event.stopPropagation()}>
-                <AccessChips actions={row.actions} />
-              </span>
               {!pick && (
                 <div className="icon-cell menu-cell">
                   {items.length > 0 && (
@@ -169,6 +164,13 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
                   )}
                 </div>
               )}
+              {!isData && <span className={`text-cell${dim}`}>{row.rootVolume}</span>}
+              {!isData && <span className={`text-cell${dim}`}>{row.owner}</span>}
+              <span className={`text-cell description${dim}`}>{row.description}</span>
+              {/* The access chips only say what the user may do. They are not controls, so a click on them does nothing (it must not open the volume). */}
+              <span className={`access-cell${dim}`} role="presentation" onClick={(event) => event.stopPropagation()}>
+                <AccessChips actions={row.actions} />
+              </span>
             </div>
           );
         })}

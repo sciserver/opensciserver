@@ -37,12 +37,26 @@ test.describe('volume list', () => {
     await expect(page.getByRole('row', { name: /Gaia DR3/ }).getByRole('img', { name: 'Access: Read, Write' })).toBeVisible();
   });
 
-  test('keeps the row menu at the far right, after the access chips', async ({ page }) => {
+  test('puts the volume menu right after the name', async ({ page }) => {
     await open(page);
+    const row = page.getByRole('row', { name: /FESS/ });
+    const name = await row.locator('.name-cell').boundingBox();
+    const description = await row.locator('.text-cell.description').boundingBox();
     const menu = await page.getByRole('button', { name: 'More actions for FESS' }).boundingBox();
-    const access = await page.getByRole('row', { name: /FESS/ }).getByRole('img', { name: /^Access/ }).boundingBox();
-    expect(menu!.x).toBeGreaterThanOrEqual(access!.x + access!.width);
-    // and the same in a folder
+    expect(menu!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+    expect(menu!.x + menu!.width).toBeLessThanOrEqual(description!.x);
+    // the column headers sit on the same grid as the rows: each header starts where its column's cells start
+    const headerTop = (await page.getByRole('row').first().getByText('Access', { exact: true }).boundingBox())!;
+    const access = (await row.getByRole('img', { name: /^Access/ }).boundingBox())!;
+    expect(Math.abs(headerTop.x - access.x)).toBeLessThanOrEqual(2);
+    expect(headerTop.y).toBeLessThan((await name!.y));
+    // there is just the one button, and it opens the menu
+    await expect(row.locator('.menu-cell button')).toHaveCount(1);
+    await page.getByRole('button', { name: 'More actions for FESS' }).click();
+    await expect(page.getByRole('menuitem', { name: /Edit/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // in a folder there is no access column, so the menu stays at the far right
     await open(page, PERSISTENT);
     const entryMenu = await page.getByRole('button', { name: 'More actions for a.txt' }).boundingBox();
     const size = await page.getByRole('row', { name: /a\.txt/ }).getByText('5 B').boundingBox();
