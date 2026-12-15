@@ -5,7 +5,7 @@ import { VolumeType } from 'src/graphql/typings';
 import { SortKey, VolumeRow } from 'src/types/files';
 
 import { ACCENT, CircleButton, Icon, listStyles, MUTED_LIGHT, SUCCESS, Tag } from './filesStyles';
-import { AccessIcons, EmptyMessage, MenuAction, RowMenu, SortHeader } from './listParts';
+import { AccessChips, EmptyMessage, MenuAction, RowMenu, SortHeader } from './listParts';
 
 type Props = {
   volumeType: VolumeType;
@@ -21,11 +21,10 @@ type Props = {
   pick?: { selectedKey: string | null; isDisabled: (row: VolumeRow) => boolean; onSelect: (row: VolumeRow) => void };
 };
 
-// Controls (select, actions) come first, on the left next to where the pointer starts; information follows on the right.
+// The icon (or the circle that selects) comes first, the ⋮ menu is last. The access chips need room for four labels.
 const columnsFor = (isData: boolean, isPick: boolean): string => {
-  const controls = isPick ? '36px' : '36px 36px';
-  const info = isData ? 'minmax(0,2fr) minmax(0,3fr) 112px' : 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) 112px';
-  return `${controls} ${info}`;
+  const info = isData ? 'minmax(0,2fr) minmax(0,3fr) 232px' : 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) 232px';
+  return `36px ${info}${isPick ? '' : ' 36px'}`;
 };
 
 const Styled = styled.div<{ $columns: string }>`
@@ -77,11 +76,11 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
     <Styled $columns={columnsFor(isData, !!pick)}>
       <div className="list-header" role="row">
         <span />
-        {!pick && <span />}
         {sortable.map(({ key, label }) => (
           <SortHeader key={key} label={label} active={sortKey === key} direction={direction} onClick={() => onSort(key)} />
         ))}
         <span className="header-label" title="What you are allowed to do with each volume">Access</span>
+        {!pick && <span />}
       </div>
       <div className="list-body">
         {rows.map((row) => {
@@ -119,22 +118,7 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
                   )}
                 </div>
               ) : (
-                <>
-                  <div className="icon-cell">{volumeIcon}</div>
-                  <div className="icon-cell">
-                    {items.length > 0 && (
-                      <CircleButton
-                        aria-label={`More actions for ${row.name}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setMenu({ anchor: event.currentTarget, row });
-                        }}
-                      >
-                        <Icon>more_vert</Icon>
-                      </CircleButton>
-                    )}
-                  </div>
-                </>
+                <div className="icon-cell">{volumeIcon}</div>
               )}
               <div className={`name-cell${dim}`}>
                 {pick && volumeIcon}
@@ -145,10 +129,25 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
               {!isData && <span className={`text-cell${dim}`}>{row.rootVolume}</span>}
               {!isData && <span className={`text-cell${dim}`}>{row.owner}</span>}
               <span className={`text-cell${dim}`} title={row.description}>{row.description}</span>
-              {/* The access icons only say what the user may do. They are not controls, so a click on them does nothing (it must not open the volume). */}
+              {/* The access chips only say what the user may do. They are not controls, so a click on them does nothing (it must not open the volume). */}
               <span className={`access-cell${dim}`} role="presentation" onClick={(event) => event.stopPropagation()}>
-                <AccessIcons actions={row.actions} />
+                <AccessChips actions={row.actions} />
               </span>
+              {!pick && (
+                <div className="icon-cell menu-cell">
+                  {items.length > 0 && (
+                    <CircleButton
+                      aria-label={`More actions for ${row.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setMenu({ anchor: event.currentTarget, row });
+                      }}
+                    >
+                      <Icon>more_vert</Icon>
+                    </CircleButton>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

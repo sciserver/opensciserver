@@ -71,14 +71,18 @@ test('shares a volume with a group, telling it apart from a user with the same i
   ]));
 });
 
-test('the access icons are information: clicking them does not open the volume', async ({ page }) => {
+test('the access chips are information: clicking them does not open the volume', async ({ page }) => {
   const access = page.getByRole('row', { name: /FESS/ }).getByRole('img', { name: /^Access/ });
   await expect(access).toBeVisible();
   await access.click();
   await expect(page).toHaveURL(/\/web\/files$/);
   await expect(page.getByRole('row', { name: /FESS/ })).toBeVisible();
-  // each icon says what it allows, in a tooltip, so it reads as information about access
-  await expect(page.getByRole('row', { name: /FESS/ }).getByTitle('You can write to this volume')).toBeVisible();
+  // each chip says what it allows in a tooltip, so it reads as information about access
+  const fess = page.getByRole('row', { name: /FESS/ });
+  for (const label of ['Read', 'Write', 'Share', 'Delete']) {
+    await expect(fess.getByRole('img', { name: /^Access/ }).getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(fess.getByTitle('You can write to this volume')).toBeVisible();
   await expect(page.getByRole('row', { name: /NotebookExamples/ }).getByTitle('You can write to this volume')).toHaveCount(0);
   await expect(page.getByTitle('What you are allowed to do with each volume')).toBeVisible();
   // while the rest of the row still opens the volume

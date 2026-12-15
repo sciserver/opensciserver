@@ -5,7 +5,7 @@ import { ButtonBase, Menu, MenuItem } from '@mui/material';
 import { VOLUME_ACTION_DISPLAY } from 'src/config/files';
 import { VolumeAction } from 'src/types/sharing';
 
-import { CHIP, DANGER, Icon, MUTED, SoftIcon } from './filesStyles';
+import { DANGER, Icon, MUTED, SoftIcon, Tag } from './filesStyles';
 
 /** Pieces shared by the volume list and the folder list. */
 
@@ -97,27 +97,29 @@ export const EmptyMessage: FC<{ icon: string; title: string; hint?: string }> = 
   </Empty>
 );
 
-// A grey chip like the "Shared" tag next to a volume name: it reads as a status, not as a row of buttons.
+// Grey chips like the "Shared" tag next to a volume name: they read as a status, not as buttons.
 const Access = styled.span`
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: ${CHIP};
-  color: ${MUTED};
+  flex-wrap: wrap;
+  gap: 4px;
   cursor: default;
 `;
 
+const AccessChip = styled(Tag)`
+  padding: 2px 8px;
+  border-radius: 10px;
+`;
+
 /**
- * What the user may do with a volume, as small icons (Read, Write, Grant, Delete) in a chip. Each icon says in a
- * tooltip what it allows. They are information only: nothing here can be clicked.
+ * What the user may do with a volume, as chips (Read, Write, Share, Delete). Each says in a tooltip what it allows.
+ * They are information only: nothing here can be clicked.
  */
-export const AccessIcons: FC<{ actions: VolumeAction[] }> = ({ actions }) => (
+export const AccessChips: FC<{ actions: VolumeAction[] }> = ({ actions }) => (
   <Access role="img" aria-label={actions.length ? `Access: ${actions.map((action) => VOLUME_ACTION_DISPLAY[action].label).join(', ')}` : 'No access'}>
     {actions.map((action) => (
-      <Icon key={action} $size={16} title={VOLUME_ACTION_DISPLAY[action].description}>{VOLUME_ACTION_DISPLAY[action].icon}</Icon>
+      <AccessChip key={action} title={VOLUME_ACTION_DISPLAY[action].description}>{VOLUME_ACTION_DISPLAY[action].label}</AccessChip>
     ))}
-    {actions.length === 0 && <span title="You have no access to this volume">—</span>}
+    {actions.length === 0 && <AccessChip title="You have no access to this volume">None</AccessChip>}
   </Access>
 );

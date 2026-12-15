@@ -40,8 +40,8 @@ type Props = {
   pick?: { selectedName: string | null; onSelect: (name: string) => void };
 };
 
-// Controls (select, actions) come first, on the left next to where the pointer starts; information follows on the right.
-const MANAGE_COLUMNS = '36px 36px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)';
+// The checkbox (or the circle that selects) comes first, the ⋮ menu is last.
+const MANAGE_COLUMNS = '36px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 36px';
 const PICK_COLUMNS = '36px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)';
 
 const Styled = styled.div<{ $busy: boolean; $pick: boolean }>`
@@ -127,7 +127,8 @@ const Styled = styled.div<{ $busy: boolean; $pick: boolean }>`
   }
 
   .name-hint {
-    grid-column: -3 / -1;
+    /* under the modified and size columns */
+    grid-column: 3 / 5;
     font-size: 12px;
     padding-left: 12px;
     color: ${MUTED};
@@ -507,10 +508,10 @@ export const FolderBrowser: FC<Props> = ({ route, filter, writable, refreshSigna
               <CheckIcon $active={selected.length > 0}>{allSelected ? 'check_box' : selected.length ? 'indeterminate_check_box' : 'check_box_outline_blank'}</CheckIcon>
             </ButtonBase>
           )}
-          {!pick && <span />}
           {headers.map(({ key, label }) => (
             <SortHeader key={key} label={label} active={sortKey === key} direction={direction} onClick={() => onSort(key)} />
           ))}
+          {!pick && <span />}
         </div>
       )}
       <div className="list-body">
@@ -523,7 +524,6 @@ export const FolderBrowser: FC<Props> = ({ route, filter, writable, refreshSigna
         {creating && writable && (
           <div className="list-row creating">
             <span />
-            {!pick && <span />}
             <NameInput
               initial={defaultFolderName(names)}
               existingNames={names}
@@ -569,31 +569,16 @@ export const FolderBrowser: FC<Props> = ({ route, filter, writable, refreshSigna
                   )}
                 </div>
               ) : (
-                <>
-                  <ButtonBase
-                    aria-label={`Select ${entry.name}`}
-                    aria-pressed={isChecked}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggle(entry.name);
-                    }}
-                  >
-                    <CheckIcon $active={isChecked}>{isChecked ? 'check_box' : 'check_box_outline_blank'}</CheckIcon>
-                  </ButtonBase>
-                  <div className="icon-cell">
-                    {items.length > 0 && !isRenaming && (
-                      <CircleButton
-                        aria-label={`More actions for ${entry.name}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setMenu({ anchor: event.currentTarget, entry });
-                        }}
-                      >
-                        <Icon>more_vert</Icon>
-                      </CircleButton>
-                    )}
-                  </div>
-                </>
+                <ButtonBase
+                  aria-label={`Select ${entry.name}`}
+                  aria-pressed={isChecked}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggle(entry.name);
+                  }}
+                >
+                  <CheckIcon $active={isChecked}>{isChecked ? 'check_box' : 'check_box_outline_blank'}</CheckIcon>
+                </ButtonBase>
               )}
               {isRenaming ? (
                 <NameInput
@@ -614,6 +599,21 @@ export const FolderBrowser: FC<Props> = ({ route, filter, writable, refreshSigna
                   <span className={`text-cell${dim}`}>{formatModified(entry.modified)}</span>
                   <span className={`text-cell${dim}`}>{entry.isFolder ? '—' : formatBytes(entry.size)}</span>
                 </>
+              )}
+              {!pick && (
+                <div className="icon-cell menu-cell">
+                  {items.length > 0 && !isRenaming && (
+                    <CircleButton
+                      aria-label={`More actions for ${entry.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setMenu({ anchor: event.currentTarget, entry });
+                      }}
+                    >
+                      <Icon>more_vert</Icon>
+                    </CircleButton>
+                  )}
+                </div>
               )}
             </div>
           );

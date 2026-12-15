@@ -28,7 +28,7 @@ test.describe('volume list', () => {
     await open(page);
     const fess = page.getByRole('row', { name: /FESS/ });
     await expect(fess).toContainText('Shared project');
-    await expect(fess.getByRole('img', { name: 'Access: Read, Write, Grant, Delete' })).toBeVisible();
+    await expect(fess.getByRole('img', { name: 'Access: Read, Write, Share, Delete' })).toBeVisible();
     await expect(page.getByRole('row', { name: /NotebookExamples/ }).getByRole('img', { name: 'Access: Read' })).toBeVisible();
     await expect(page.getByRole('row', { name: /persistent/ }).getByRole('img', { name: 'Access: Read, Write' })).toBeVisible();
 
@@ -37,11 +37,16 @@ test.describe('volume list', () => {
     await expect(page.getByRole('row', { name: /Gaia DR3/ }).getByRole('img', { name: 'Access: Read, Write' })).toBeVisible();
   });
 
-  test('puts the row menu next to the checkbox, ahead of the information', async ({ page }) => {
+  test('keeps the row menu at the far right, after the access chips', async ({ page }) => {
     await open(page);
     const menu = await page.getByRole('button', { name: 'More actions for FESS' }).boundingBox();
-    const name = await page.getByRole('row', { name: /FESS/ }).locator('.name-text').boundingBox();
-    expect(menu!.x + menu!.width).toBeLessThanOrEqual(name!.x);
+    const access = await page.getByRole('row', { name: /FESS/ }).getByRole('img', { name: /^Access/ }).boundingBox();
+    expect(menu!.x).toBeGreaterThanOrEqual(access!.x + access!.width);
+    // and the same in a folder
+    await open(page, PERSISTENT);
+    const entryMenu = await page.getByRole('button', { name: 'More actions for a.txt' }).boundingBox();
+    const size = await page.getByRole('row', { name: /a\.txt/ }).getByText('5 B').boundingBox();
+    expect(entryMenu!.x).toBeGreaterThanOrEqual(size!.x + size!.width);
   });
 
   test('switching tabs after filtering does not carry data volumes into the user list', async ({ page }) => {

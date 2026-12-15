@@ -8,7 +8,7 @@ import { SHARE_USER_VOLUME, SHARING_DETAILS } from 'src/graphql/volumes';
 import { FileService, PrincipalType, SharedWith, SharePrincipal } from 'src/graphql/typings';
 import { VolumeRow } from 'src/types/files';
 import { addMember, buildSharePayload, principalKey, removeMember, searchPrincipals, sharingChanged, toggleAction } from 'src/utils/sharing';
-import { VOLUME_ACTIONS } from 'src/config/files';
+import { VOLUME_ACTION_DISPLAY, VOLUME_ACTIONS } from 'src/config/files';
 
 import { BORDER, CircleButton, Icon, MUTED, MutedIcon, ROW_BORDER, ROW_HOVER } from './filesStyles';
 
@@ -288,7 +288,7 @@ export const ShareDialog: FC<Props> = ({ volume, onClose, onDone }) => {
                   {VOLUME_ACTIONS.map((action) => (
                     <FormControlLabel
                       key={action}
-                      label={action[0].toUpperCase() + action.slice(1)}
+                      label={VOLUME_ACTION_DISPLAY[action].label}
                       control={<Checkbox size="small" checked={member.allowedActions.includes(action)} onChange={() => setMembers((current) => toggleAction(current, member, action))} />}
                     />
                   ))}

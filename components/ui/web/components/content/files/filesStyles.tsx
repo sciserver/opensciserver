@@ -159,6 +159,11 @@ export const listStyles = (columns: string) => css`
     opacity: 0.42;
   }
 
+  .menu-cell {
+    justify-self: end;
+    display: flex;
+  }
+
   .header-label {
     justify-self: start;
     font-size: 12px;

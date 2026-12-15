@@ -17,12 +17,13 @@ export const VOLUME_ACTIONS: VolumeAction[] = ['read', 'write', 'grant', 'delete
 export const BREADCRUMB_MAX_CHARS = 60;
 
 /**
- * How each volume action is shown: a short label, a Material Symbols icon, and a sentence for the tooltip. The sentence
- * says what the user is allowed to do, so the icons read as a statement about access and not as a button to press.
+ * How each volume action is shown: a short label and a sentence for the tooltip. The sentence says what the user is
+ * allowed to do, so the chips read as a statement about access and not as a button to press. The action the server
+ * calls "grant" (the right to give others access) is shown as "Share".
  */
-export const VOLUME_ACTION_DISPLAY: Record<VolumeAction, { label: string; icon: string; description: string }> = {
-  read: { label: 'Read', icon: 'visibility', description: 'You can read this volume' },
-  write: { label: 'Write', icon: 'edit', description: 'You can write to this volume' },
-  grant: { label: 'Grant', icon: 'share', description: 'You can give others access to this volume' },
-  delete: { label: 'Delete', icon: 'delete', description: 'You can delete this volume' }
+export const VOLUME_ACTION_DISPLAY: Record<VolumeAction, { label: string; description: string }> = {
+  read: { label: 'Read', description: 'You can read this volume' },
+  write: { label: 'Write', description: 'You can write to this volume' },
+  grant: { label: 'Share', description: 'You can give others access to this volume' },
+  delete: { label: 'Delete', description: 'You can delete this volume' }
 };
