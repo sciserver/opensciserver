@@ -77,6 +77,10 @@ test('the access icons are information: clicking them does not open the volume',
   await access.click();
   await expect(page).toHaveURL(/\/web\/files$/);
   await expect(page.getByRole('row', { name: /FESS/ })).toBeVisible();
+  // each icon says what it allows, in a tooltip, so it reads as information about access
+  await expect(page.getByRole('row', { name: /FESS/ }).getByTitle('You can write to this volume')).toBeVisible();
+  await expect(page.getByRole('row', { name: /NotebookExamples/ }).getByTitle('You can write to this volume')).toHaveCount(0);
+  await expect(page.getByTitle('What you are allowed to do with each volume')).toBeVisible();
   // while the rest of the row still opens the volume
   await page.getByRole('row', { name: /FESS/ }).locator('.name-text').click();
   await expect(page).toHaveURL(/volume=FESS/);

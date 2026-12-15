@@ -5,7 +5,7 @@ import { ButtonBase, Menu, MenuItem } from '@mui/material';
 import { VOLUME_ACTION_DISPLAY } from 'src/config/files';
 import { VolumeAction } from 'src/types/sharing';
 
-import { DANGER, Icon, MUTED, SoftIcon } from './filesStyles';
+import { CHIP, DANGER, Icon, MUTED, SoftIcon } from './filesStyles';
 
 /** Pieces shared by the volume list and the folder list. */
 
@@ -97,18 +97,27 @@ export const EmptyMessage: FC<{ icon: string; title: string; hint?: string }> = 
   </Empty>
 );
 
+// A grey chip like the "Shared" tag next to a volume name: it reads as a status, not as a row of buttons.
 const Access = styled.span`
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: ${CHIP};
   color: ${MUTED};
+  cursor: default;
 `;
 
-/** What the user may do with a volume, as small icons (Read, Write, Grant, Delete) that name themselves on hover. */
+/**
+ * What the user may do with a volume, as small icons (Read, Write, Grant, Delete) in a chip. Each icon says in a
+ * tooltip what it allows. They are information only: nothing here can be clicked.
+ */
 export const AccessIcons: FC<{ actions: VolumeAction[] }> = ({ actions }) => (
   <Access role="img" aria-label={actions.length ? `Access: ${actions.map((action) => VOLUME_ACTION_DISPLAY[action].label).join(', ')}` : 'No access'}>
     {actions.map((action) => (
-      <Icon key={action} $size={18} title={VOLUME_ACTION_DISPLAY[action].label}>{VOLUME_ACTION_DISPLAY[action].icon}</Icon>
+      <Icon key={action} $size={16} title={VOLUME_ACTION_DISPLAY[action].description}>{VOLUME_ACTION_DISPLAY[action].icon}</Icon>
     ))}
+    {actions.length === 0 && <span title="You have no access to this volume">—</span>}
   </Access>
 );

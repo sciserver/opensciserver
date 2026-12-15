@@ -81,7 +81,7 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
         {sortable.map(({ key, label }) => (
           <SortHeader key={key} label={label} active={sortKey === key} direction={direction} onClick={() => onSort(key)} />
         ))}
-        <span className="header-label">Access</span>
+        <span className="header-label" title="What you are allowed to do with each volume">Access</span>
       </div>
       <div className="list-body">
         {rows.map((row) => {
