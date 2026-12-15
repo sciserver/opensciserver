@@ -71,17 +71,6 @@ test('shares a volume with a group, telling it apart from a user with the same i
   ]));
 });
 
-test('shows the same icons for read, write, grant and delete in the sharing dialog as in the list', async ({ page }) => {
-  const list = await page.getByRole('row', { name: /FESS/ }).getByRole('img', { name: /^Access/ }).textContent();
-  await page.getByRole('button', { name: 'More actions for FESS' }).click();
-  await page.getByRole('menuitem', { name: /Sharing/ }).click();
-  const labels = page.getByRole('dialog').locator('.actions label').first();
-  for (const [icon, label] of [['visibility', 'Read'], ['edit', 'Write'], ['share', 'Grant'], ['delete', 'Delete']]) {
-    await expect(labels.locator('xpath=..').locator('label', { hasText: label })).toContainText(icon);
-    expect(list).toContain(icon);
-  }
-});
-
 test('loads the sharing directory only when the dialog opens', async ({ page, backend }) => {
   expect(backend.called('publicUsersAndGroups')).toHaveLength(0);
   expect(backend.called('sharingDetails')).toHaveLength(0);

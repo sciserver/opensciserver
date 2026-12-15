@@ -8,7 +8,7 @@ import { SHARE_USER_VOLUME, SHARING_DETAILS } from 'src/graphql/volumes';
 import { FileService, PrincipalType, SharedWith, SharePrincipal } from 'src/graphql/typings';
 import { VolumeRow } from 'src/types/files';
 import { addMember, buildSharePayload, principalKey, removeMember, searchPrincipals, sharingChanged, toggleAction } from 'src/utils/sharing';
-import { VOLUME_ACTION_DISPLAY, VOLUME_ACTIONS } from 'src/config/files';
+import { VOLUME_ACTIONS } from 'src/config/files';
 
 import { BORDER, CircleButton, Icon, MUTED, MutedIcon, ROW_BORDER, ROW_HOVER } from './filesStyles';
 
@@ -142,12 +142,6 @@ const Content = styled(DialogContent)`
 
   .actions .MuiFormControlLabel-label {
     font-size: 13px;
-  }
-
-  .action-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
   }
 `;
 
@@ -294,13 +288,7 @@ export const ShareDialog: FC<Props> = ({ volume, onClose, onDone }) => {
                   {VOLUME_ACTIONS.map((action) => (
                     <FormControlLabel
                       key={action}
-                      // The same icons as the Access column of the volume list, so the two read as one thing.
-                      label={(
-                        <span className="action-label">
-                          <MutedIcon $size={16} aria-hidden="true">{VOLUME_ACTION_DISPLAY[action].icon}</MutedIcon>
-                          {VOLUME_ACTION_DISPLAY[action].label}
-                        </span>
-                      )}
+                      label={action[0].toUpperCase() + action.slice(1)}
                       control={<Checkbox size="small" checked={member.allowedActions.includes(action)} onChange={() => setMembers((current) => toggleAction(current, member, action))} />}
                     />
                   ))}
