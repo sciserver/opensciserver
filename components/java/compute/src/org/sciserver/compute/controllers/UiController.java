@@ -273,7 +273,7 @@ public class UiController {
                 // but maybe we should check for
                 // other errors here
             }
-            Utilities.retryContainerAction(5, 5000, container, PingContainerAction::execute);
+            Utilities.retryContainerAction(5, 5000, container, PingContainerAction::execute, token);
             Utilities.injectToken(container, token);
 
             appConfig.getRegistry().updateAccessTime(container);

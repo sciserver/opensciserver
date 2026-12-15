@@ -11,5 +11,5 @@ import org.sciserver.compute.core.registry.ExecutableContainer;
 
 @FunctionalInterface
 public interface ContainerAction {
-    public void execute(ExecutableContainer container) throws Exception;
+    public void execute(ExecutableContainer container, String token) throws Exception;
 }
