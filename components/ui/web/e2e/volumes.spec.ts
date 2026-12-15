@@ -90,6 +90,36 @@ test('the access chips are information: clicking them does not open the volume',
   await expect(page).toHaveURL(/volume=FESS/);
 });
 
+test('long descriptions and the access chips wrap instead of being cut off', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto('/web/files');
+  const scratch = page.getByRole('row', { name: /scratch/ });
+  await expect(scratch).toBeVisible();
+
+  // the whole description is there, over more than one line
+  const description = scratch.locator('.text-cell.description');
+  await expect(description).toHaveText(/cleaned out regularly by the system$/);
+  const lineHeight = await scratch.locator('.name-text').evaluate((el) => el.getBoundingClientRect().height);
+  expect((await description.boundingBox())!.height).toBeGreaterThan(lineHeight * 1.5);
+  expect(await description.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  // the "Shared with you" tag drops under the name when the column is narrow, and is not cut off
+  await page.setViewportSize({ width: 800, height: 800 });
+  const notebook = page.getByRole('row', { name: /NotebookExamples/ });
+  const tag = (await notebook.getByText('Shared with you').boundingBox())!;
+  const rowBox = (await notebook.boundingBox())!;
+  expect(tag.x).toBeGreaterThanOrEqual(rowBox.x);
+  expect(tag.x + tag.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+  await page.setViewportSize({ width: 1000, height: 800 });
+
+  // all four chips stay inside the row, wrapping when the column is narrow
+  const row = await page.getByRole('row', { name: /FESS/ }).boundingBox();
+  for (const label of ['Read', 'Write', 'Share', 'Delete']) {
+    const chip = (await page.getByRole('row', { name: /FESS/ }).getByRole('img', { name: /^Access/ }).getByText(label, { exact: true }).boundingBox())!;
+    expect(chip.x + chip.width).toBeLessThanOrEqual(row!.x + row!.width);
+  }
+});
+
 test('loads the sharing directory only when the dialog opens', async ({ page, backend }) => {
   expect(backend.called('publicUsersAndGroups')).toHaveLength(0);
   expect(backend.called('sharingDetails')).toHaveLength(0);

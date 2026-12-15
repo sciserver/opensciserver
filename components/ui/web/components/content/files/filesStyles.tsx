@@ -78,6 +78,7 @@ export const CircleButton = styled(ButtonBase)<{ $size?: number }>`
 /** The small grey tag next to a name ("Shared", "Read-only"). */
 export const Tag = styled.span`
   flex: none;
+  white-space: nowrap;
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 3px;

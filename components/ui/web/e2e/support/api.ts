@@ -32,7 +32,7 @@ export class FakeBackend {
     { id: '1', name: 'persistent', owner: 'ana', rootVolumeName: 'Storage', description: 'Default volume', allowedActions: ['read', 'write'], sharedWith: [] },
     { id: '2', name: 'FESS', owner: 'ana', rootVolumeName: 'Storage', description: 'Shared project', allowedActions: ['read', 'write', 'delete', 'grant'], sharedWith: [{ id: '7', name: 'bob', type: 'USER', allowedActions: ['read'] }] },
     { id: '3', name: 'NotebookExamples', owner: 'arik', rootVolumeName: 'Storage', description: '', allowedActions: ['read'], sharedWith: [] },
-    { id: '4', name: 'scratch', owner: 'ana', rootVolumeName: 'Temporary', description: '', allowedActions: ['read', 'write'], sharedWith: [] }
+    { id: '4', name: 'scratch', owner: 'ana', rootVolumeName: 'Temporary', description: 'Temporary space for the intermediate results of long running pipelines, cleaned out regularly by the system', allowedActions: ['read', 'write'], sharedWith: [] }
   ];
 
   dataVolumes = [

@@ -21,9 +21,10 @@ type Props = {
   pick?: { selectedKey: string | null; isDisabled: (row: VolumeRow) => boolean; onSelect: (row: VolumeRow) => void };
 };
 
-// The icon (or the circle that selects) comes first, the ⋮ menu is last. The access chips need room for four labels.
+// The icon (or the circle that selects) comes first, the ⋮ menu is last. The access column shares the free width like the
+// others, and its chips wrap onto another line when it is narrow.
 const columnsFor = (isData: boolean, isPick: boolean): string => {
-  const info = isData ? 'minmax(0,2fr) minmax(0,3fr) 232px' : 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) 232px';
+  const info = isData ? 'minmax(0,2fr) minmax(0,3fr) minmax(120px,1.4fr)' : 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(120px,1.4fr)';
   return `36px ${info}${isPick ? '' : ' 36px'}`;
 };
 
@@ -43,15 +44,35 @@ const Styled = styled.div<{ $columns: string }>`
     display: flex;
   }
 
+  /* Descriptions and access chips wrap onto more lines instead of being cut off, so the row grows to fit them. */
+  .list-row {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .text-cell.description {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
   /* Information, not a control: no pointer cursor even though the rest of the row is clickable. */
   .access-cell {
-    justify-self: start;
+    justify-self: stretch;
+    min-width: 0;
     cursor: default;
   }
 
+  /* The tags ("Shared", "Shared with you") move under the name when the column is narrow, instead of being cut off. */
   .name-cell {
     font-weight: 500;
-    gap: 10px;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+  }
+
+  .name-cell .name-text {
+    max-width: 100%;
   }
 `;
 
@@ -128,7 +149,7 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
               </div>
               {!isData && <span className={`text-cell${dim}`}>{row.rootVolume}</span>}
               {!isData && <span className={`text-cell${dim}`}>{row.owner}</span>}
-              <span className={`text-cell${dim}`} title={row.description}>{row.description}</span>
+              <span className={`text-cell description${dim}`}>{row.description}</span>
               {/* The access chips only say what the user may do. They are not controls, so a click on them does nothing (it must not open the volume). */}
               <span className={`access-cell${dim}`} role="presentation" onClick={(event) => event.stopPropagation()}>
                 <AccessChips actions={row.actions} />
