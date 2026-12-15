@@ -71,6 +71,17 @@ test('shares a volume with a group, telling it apart from a user with the same i
   ]));
 });
 
+test('the access icons are information: clicking them does not open the volume', async ({ page }) => {
+  const access = page.getByRole('row', { name: /FESS/ }).getByRole('img', { name: /^Access/ });
+  await expect(access).toBeVisible();
+  await access.click();
+  await expect(page).toHaveURL(/\/web\/files$/);
+  await expect(page.getByRole('row', { name: /FESS/ })).toBeVisible();
+  // while the rest of the row still opens the volume
+  await page.getByRole('row', { name: /FESS/ }).locator('.name-text').click();
+  await expect(page).toHaveURL(/volume=FESS/);
+});
+
 test('loads the sharing directory only when the dialog opens', async ({ page, backend }) => {
   expect(backend.called('publicUsersAndGroups')).toHaveLength(0);
   expect(backend.called('sharingDetails')).toHaveLength(0);

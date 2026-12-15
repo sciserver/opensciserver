@@ -44,6 +44,12 @@ const Styled = styled.div<{ $columns: string }>`
     display: flex;
   }
 
+  /* Information, not a control: no pointer cursor even though the rest of the row is clickable. */
+  .access-cell {
+    justify-self: start;
+    cursor: default;
+  }
+
   .name-cell {
     font-weight: 500;
     gap: 10px;
@@ -139,7 +145,10 @@ export const VolumeList: FC<Props> = ({ volumeType, rows, sortKey, direction, on
               {!isData && <span className={`text-cell${dim}`}>{row.rootVolume}</span>}
               {!isData && <span className={`text-cell${dim}`}>{row.owner}</span>}
               <span className={`text-cell${dim}`} title={row.description}>{row.description}</span>
-              <span className={dim.trim()}><AccessIcons actions={row.actions} /></span>
+              {/* The access icons only say what the user may do. They are not controls, so a click on them does nothing (it must not open the volume). */}
+              <span className={`access-cell${dim}`} role="presentation" onClick={(event) => event.stopPropagation()}>
+                <AccessIcons actions={row.actions} />
+              </span>
             </div>
           );
         })}
