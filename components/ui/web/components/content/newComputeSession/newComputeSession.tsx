@@ -1,10 +1,12 @@
-import { FC, useEffect, useMemo, useState } from 'react';
+import { FC, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useQuery, ApolloError } from '@apollo/client';
 import styled from 'styled-components';
 import { Button, Chip, CircularProgress, Divider, IconButton } from '@mui/material';
 import { Close as CloseIcon } from '@mui/icons-material';
 
+import { UserContext } from 'context';
+import { isDefaultUserVolume } from 'src/utils/userVolumes';
 import { DataVolume, Domain, Image, Job, UserVolume } from 'src/graphql/typings';
 import { GET_DOMAINS } from 'src/graphql/domains';
 
@@ -110,6 +112,7 @@ export const NewComputeSession: FC<Props> = ({
 }) => {
 
   const router = useRouter();
+  const { user } = useContext(UserContext);
 
   const { loading: loadingData, data } = useQuery(GET_DOMAINS,
     {
@@ -166,7 +169,7 @@ export const NewComputeSession: FC<Props> = ({
 
   const userVolumeList = useMemo<UserVolume[]>(() => {
     if (domainChoice) {
-      const defaultUVs = (domainChoice.userVolumes as UserVolume[]).filter(uv => uv.name === 'scratch' || uv.name === 'persistent');
+      const defaultUVs = (domainChoice.userVolumes as UserVolume[]).filter(uv => !!user?.userName && isDefaultUserVolume(uv, user.userName));
       setUserVolumesChoice(defaultUVs);
       if (editJob) {
         setUserVolumesChoice(editJob.userVolumes.map(uv => domainChoice.userVolumes.find(uvl => uvl.id === uv.userVolumeId)!));
@@ -174,7 +177,7 @@ export const NewComputeSession: FC<Props> = ({
       return domainChoice.userVolumes;
     }
     return [];
-  }, [domainChoice, editJob]);
+  }, [domainChoice, editJob, user]);
 
   const tabs = useMemo<string[]>(() => {
     let baseTabs = ['Domains', 'Images', 'Data vols', 'User vols'];
