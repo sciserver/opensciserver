@@ -13,11 +13,11 @@ import {
   ListItemText,
   Icon,
   AppBar,
-  Avatar,
   IconButton,
   Tooltip
 } from '@mui/material';
 import {
+  AccountCircle as AccountCircleIcon,
   Folder as FolderIcon,
   Home as HomeIcon
 } from '@mui/icons-material';
@@ -28,7 +28,6 @@ import { GET_USER } from 'src/graphql/accounts';
 import { DrawerOption } from 'components/common/layout';
 import { HideOnScroll } from 'components/common/hideOnScroll';
 import { Toolbar } from 'components/common/toolbar';
-import { stringAvatar } from 'src/utils/account';
 
 import logo from 'public/sciserver-logo.png';
 import logoDarkbg from 'public/sciserver-logo-dark-bg.png';
@@ -78,9 +77,16 @@ const Styled = styled.div`
     .user-info {
       display: flex;
       align-items: center;
+      padding-left: 8px;
       color: ${({ theme }) => theme.palette.icons.text};
+      .MuiIconButton-root {
+        padding: 4px;
+      }
       span{
-        margin-left: 10px;
+        margin-left: 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
     }
   }
@@ -203,7 +209,7 @@ export const DrawerNav: FC = (props: ComponentProps) => {
           {/* // To be update with username initial in upcoming PR where user details are fetched */}
           <div className="user-info">
             <IconButton>
-              <Avatar {...stringAvatar(user?.userName || 'Unknown User')} />
+              <AccountCircleIcon fontSize="large" />
             </IconButton>
             {drawerOpen &&
               <span>{user?.userName}</span>
