@@ -6,6 +6,7 @@ import { remove } from 'lodash';
 
 import { UserContext } from 'context';
 import { UserVolume } from 'src/graphql/typings';
+import { isDefaultUserVolume } from 'src/utils/userVolumes';
 import { textSearch } from 'src/utils/search';
 import { userVolumeCategories } from 'src/config/userVolumeCategories';
 
@@ -72,7 +73,13 @@ export const UserVolumeOptions: FC<Props> = ({ userVolumeList, userVolumesChoice
     setFilteredUserVols(tempDVs);
   };
 
+  // The user's own persistent and scratch volumes are injected into every container, so they can't be unselected.
+  const isLocked = (uv: UserVolume) => !!user?.userName && isDefaultUserVolume(uv, user.userName);
+
   const handleOnClickOption = (uv: UserVolume) => {
+    if (isLocked(uv)) {
+      return;
+    }
     const uvs = userVolumesChoice;
     const tempUv = uvs.find(i => i && i.id === uv.id);
 
@@ -107,6 +114,7 @@ export const UserVolumeOptions: FC<Props> = ({ userVolumeList, userVolumesChoice
                     selected={userVolumesChoice.some(uvc => uvc.id === uv.id)}
                     title={`${uv.name} (${uv.owner})`}
                     description={uv.description || 'No description available'}
+                    disabled={isLocked(uv)}
                     action={() => handleOnClickOption(uv)}
                   />
                 )}
@@ -130,6 +138,7 @@ export const UserVolumeOptions: FC<Props> = ({ userVolumeList, userVolumesChoice
               selected={userVolumesChoice.some(uvc => uvc.id === uv.id)}
               title={`${uv.name} (${uv.owner})`}
               description={uv.description || 'No description available'}
+              disabled={isLocked(uv)}
               action={() => handleOnClickOption(uv)}
             />
           )}
