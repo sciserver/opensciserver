@@ -14,5 +14,5 @@ export const userVolumeCategories: UserVolumeCategory[] = [
     key: 'shared',
     title: 'Shared',
     filter: 'shared'
-  },
+  }
 ];

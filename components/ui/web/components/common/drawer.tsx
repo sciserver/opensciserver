@@ -112,7 +112,7 @@ export const DrawerNav: FC = (props: ComponentProps) => {
 
   const [getUser, { data: userData }] = useLazyQuery(GET_USER);
 
-  const [toggleDrawerOpen, setToggleDrawerOpen] = useState<boolean>(false);
+  const [, setToggleDrawerOpen] = useState<boolean>(false);
 
   const handleOptionChange = (option: string) => {
     setMenuOption(option);

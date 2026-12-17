@@ -13,7 +13,7 @@ type Props = {
 }
 
 export const Toolbar: FC<Props> = ({ setToggleDrawerOpen, isDrawer = false, logo }) => {
-  const { drawerOpen, setDrawerOpen, showAppBar } = useContext(AppContext);
+  const { drawerOpen, setDrawerOpen } = useContext(AppContext);
 
   const handleDrawerOpenByMenuButtonClick = () => {
     setToggleDrawerOpen(!drawerOpen);

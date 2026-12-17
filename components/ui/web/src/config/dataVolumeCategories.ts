@@ -34,5 +34,5 @@ export const dataVolumeCategories: DataVolumeCategory[] = [
     key: 'turbulence',
     title: 'Turbulence',
     keywords: ['turbulence']
-  },
+  }
 ];
