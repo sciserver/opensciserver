@@ -14,7 +14,7 @@ import { CustomizedTabs } from 'components/common/tabs';
 type Props = {
   row: Container;
   back: () => void;
-}
+};
 
 const Styled = styled.div`
   .header {
@@ -129,7 +129,7 @@ export const ContainerDetail: FC<Props> = ({ row, back }) => {
             {tabValue === 0 &&
               <SimpleTreeView className="tree-view">
                 {dataVolumes.map(dv =>
-                  <TreeItem itemId={dv.id} label={dv.name}>
+                  <TreeItem key={dv.id} itemId={dv.id} label={dv.name}>
                     <TreeItem itemId={`${dv.id}-files`} label="For more details, click here." onClick={() => window.location.href = process.env.NEXT_PUBLIC_FILES_URL || ''} />
                   </TreeItem>
                 )}
@@ -138,7 +138,7 @@ export const ContainerDetail: FC<Props> = ({ row, back }) => {
             {tabValue === 1 &&
               <SimpleTreeView className="tree-view">
                 {userVolumes.map(uv =>
-                  <TreeItem itemId={`${uv.owner}/${uv.name}`} label={`${uv.name} (${uv.owner})`}>
+                  <TreeItem key={`${uv.owner}/${uv.name}`} itemId={`${uv.owner}/${uv.name}`} label={`${uv.name} (${uv.owner})`}>
                     <TreeItem itemId={`${uv.id}-files`} label="For more details, click here." onClick={() => window.location.href = process.env.NEXT_PUBLIC_FILES_URL || ''} />
                   </TreeItem>
                 )}

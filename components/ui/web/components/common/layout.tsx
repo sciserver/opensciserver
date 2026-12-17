@@ -11,16 +11,16 @@ export type DrawerOption = {
   value: string
   onClick: () => void
   icon: JSX.Element
-}
+};
 
 type Props = {
   children: any
-}
+};
 
 type StyleProps = {
   open: boolean
   appBar: boolean
-}
+};
 
 export const netMargin = 50;
 export const drawerOpenMargin = drawerOpenWidth + netMargin;

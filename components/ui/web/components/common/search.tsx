@@ -42,7 +42,7 @@ type Props = {
   className?: string
   onChangeParam?: (input: string) => void
   placeholder?: string
-}
+};
 
 export const SearchBar: FC<Props> = ({ className = '', onChangeParam, placeholder }) => {
 

@@ -10,7 +10,7 @@ type Props = {
   setToggleDrawerOpen: (toogleDrawerOpen: boolean) => void;
   isDrawer?: boolean;
   logo: StaticImageData;
-}
+};
 
 export const Toolbar: FC<Props> = ({ setToggleDrawerOpen, isDrawer = false, logo }) => {
   const { drawerOpen, setDrawerOpen } = useContext(AppContext);

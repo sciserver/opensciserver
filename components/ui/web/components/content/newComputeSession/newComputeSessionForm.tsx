@@ -127,6 +127,7 @@ export const NewComputeSessionForm: FC<Props> = ({
           }
           {dataVolumesChoice.map(dv =>
             <ListItem
+              key={dv.id}
               secondaryAction={
                 <>
                   <IconButton aria-label="more options">
@@ -151,6 +152,7 @@ export const NewComputeSessionForm: FC<Props> = ({
           <ListSubheader><h3>User Volumes</h3></ListSubheader>
           {userVolumesChoice.map(uv =>
             <ListItem
+              key={uv.id}
               secondaryAction={
                 <IconButton aria-label="more options">
                   <MoreHorizIcon />

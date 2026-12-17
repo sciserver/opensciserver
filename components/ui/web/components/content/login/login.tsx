@@ -16,7 +16,7 @@ import logo from 'public/sciserver-logo.png';
 
 type StyleProps = {
   height: number
-}
+};
 
 const Styled = styled.div`
   height: ${(props: StyleProps) => props.height}px;
@@ -119,7 +119,7 @@ export const Login: FC = () => {
     const { callbackURL } = router.query;
 
     if (callbackURL) {
-      setCallback(decodeURIComponent((callbackURL as string).replace(/\+/g, ' ')));
+      setCallback(decodeURIComponent((callbackURL as string).replaceAll('+', ' ')));
     }
 
   }, [router]);
@@ -221,6 +221,8 @@ export const Login: FC = () => {
               size="large"
               onClick={() => {
                 const globusURL = `${process.env.NEXT_PUBLIC_LOGIN_PORTAL_URL || ''}keycloak-sso?callbackUrl=${process.env.NEXT_PUBLIC_GLOBUS_CALLBACK_URL || ''}`;
+                // Absolute URL on the login portal, not a Next.js page; the rule cannot tell because it is built from env vars.
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                 window.location.href = globusURL;
               }}
               startIcon={<Image src="https://www.globus.org/assets/images/logo_globus-solid.svg" alt="Globus logo" width="40" height="40" />}

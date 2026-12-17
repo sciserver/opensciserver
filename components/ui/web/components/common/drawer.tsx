@@ -41,11 +41,11 @@ export const appBarHeight = 64;
 
 type Props = {
   open: boolean
-}
+};
 
 type ComponentProps = {
   window?: () => Window;
-}
+};
 
 const Styled = styled.div`
   .MuiAppBar-root {

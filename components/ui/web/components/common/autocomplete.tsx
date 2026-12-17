@@ -25,7 +25,7 @@ type Props = {
   value: string[]
   handleFilter: (selected: string[]) => void
   placeholder?: string
-}
+};
 
 export const AutoCompleteFilter: FC<Props> = ({ options, value, handleFilter, placeholder }) => {
   return <Styled>

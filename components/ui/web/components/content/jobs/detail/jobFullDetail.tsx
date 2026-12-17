@@ -1,4 +1,3 @@
-/* eslint-disable eslint-comments/disable-enable-pair */
 /* eslint-disable promise/no-promise-in-callback */
 import { FC, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
@@ -194,6 +193,7 @@ export const JobFullDetail: FC = () => {
       width: 100,
       getActions: (params) => [
         <GridActionsCellItem
+          key="download"
           icon={<DownloadIcon className="run-icon" />}
           label="Download"
           onClick={() => window.open(getDownloadURL(params.row), '_blank')}

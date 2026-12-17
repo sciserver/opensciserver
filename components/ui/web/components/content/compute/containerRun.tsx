@@ -1,5 +1,3 @@
-// eslint-disable-next-line eslint-comments/disable-enable-pair
-/* eslint-disable import/no-extraneous-dependencies */
 import { FC, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useLazyQuery } from '@apollo/client';
@@ -21,7 +19,7 @@ import { bannerHeightVar, netMargin } from 'components/common/layout';
 type StyleProps = {
   open: boolean
   appBar: boolean
-}
+};
 
 const Styled = styled.div`
   margin-top: ${(props: StyleProps) => props.appBar ? -20 : 0}px;

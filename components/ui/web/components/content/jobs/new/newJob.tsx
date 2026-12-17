@@ -52,7 +52,6 @@ export const NewJob: FC = () => {
       }
     );
 
-  // eslint-disable-next-line unicorn/consistent-function-scoping
   const submit = () => {
 
     setLoadingSubmit(true);

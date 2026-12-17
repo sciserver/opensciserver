@@ -48,7 +48,7 @@ const Styled = styled.div`
 type Props = {
   containerList: Container[];
   selectContainer: (container: Container) => void;
-}
+};
 
 export const ContainerDataGrid: FC<Props> = ({ containerList, selectContainer }) => {
   const router = useRouter();
@@ -163,6 +163,7 @@ export const ContainerDataGrid: FC<Props> = ({ containerList, selectContainer })
       flex: 0.8,
       getActions: (params) => [
         <GridActionsCellItem
+          key="run"
           icon={
             <Tooltip title="Run Container">
               <PlayArrowIcon className="run-icon" />

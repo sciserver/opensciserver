@@ -10,7 +10,7 @@ type Props = {
   dataset: Dataset
   selectedTags: string[]
   setSelectedTags: (tag: string[]) => void
-}
+};
 
 const StyledCard = styled(Card)`
   display: flex;
@@ -66,7 +66,7 @@ export const DatasetCard: FC<Props> = ({ dataset, selectedTags, setSelectedTags 
     <CardActions>
       <div className="tags">
         {dataset.tags && dataset.tags.map(t => (
-          <Button onClick={() => setSelectedTags([...selectedTags, t])}>
+          <Button key={t} onClick={() => setSelectedTags([...selectedTags, t])}>
             <Chip size="small" className="tag" label={t} variant="outlined" />
           </Button>
         ))}

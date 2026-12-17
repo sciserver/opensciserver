@@ -53,7 +53,7 @@ type Props = {
   job: Job;
   isOpen: boolean;
   setOpenRow: (jobId: Job | null) => void;
-}
+};
 
 export const JobShortDetail: FC<Props> = ({ job, isOpen, setOpenRow }) => {
 
