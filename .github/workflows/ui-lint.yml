@@ -1,0 +1,70 @@
+name: UI lint and typecheck
+
+# Separate from ci.yml, which builds and publishes images and charts.
+# This only runs when the Next.js web app or the GraphQL service changes.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'components/ui/web/**'
+      - 'components/ui/graphql/**'
+      - '.github/workflows/ui-lint.yml'
+  pull_request:
+    paths:
+      - 'components/ui/web/**'
+      - 'components/ui/graphql/**'
+      - '.github/workflows/ui-lint.yml'
+
+concurrency:
+  group: ui-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web (lint, typecheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: components/ui/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: components/ui/web/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn lint --max-warnings 0
+      - name: Typecheck
+        run: yarn tsc --noEmit
+
+  graphql:
+    name: GraphQL (lint, typecheck, generated types)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: components/ui/graphql
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: components/ui/graphql/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn eslint src --ext .ts --max-warnings 0
+      - name: Typecheck
+        run: yarn tsc --noEmit
+      - name: Generated types are up to date
+        run: |
+          yarn generate
+          git diff --exit-code -- src/generated || {
+            echo "::error::src/generated is out of date. Run 'yarn generate' in components/ui/graphql and commit the result."
+            exit 1
+          }
