@@ -80,6 +80,7 @@ export class ContainersAPI extends RESTDataSource {
         return newContainerIDRes;
       }
       catch (error) {
+        // eslint-disable-next-line no-console -- intentional server-side error log
         console.log('Error creating container', (error as GraphQLError)?.extensions?.response ?? error);
         throw error;
       }
@@ -101,6 +102,7 @@ export class ContainersAPI extends RESTDataSource {
       return true;
     }
     catch (error) {
+      // eslint-disable-next-line no-console -- intentional server-side error log
       console.log(error);
 
       return false;

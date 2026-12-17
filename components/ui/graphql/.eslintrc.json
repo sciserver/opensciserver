@@ -170,6 +170,7 @@
     ],
     "unicorn/no-abusive-eslint-disable": "off",
     "eslint-comments/no-unlimited-disable": "off",
+    "eslint-comments/disable-enable-pair": ["error", { "allowWholeFile": true }],
     "promise/always-return": "off"
   }
 }
