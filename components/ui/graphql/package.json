@@ -55,6 +55,7 @@
     "eslint": "^9.39.5",
     "eslint-import-resolver-typescript": "^3",
     "eslint-plugin-import": "^2.32",
+    "eslint-plugin-n": "^17",
     "eslint-plugin-promise": "^7",
     "eslint-plugin-unicorn": "^61",
     "globals": "^17.15.0",

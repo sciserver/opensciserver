@@ -5,6 +5,7 @@ import globals from 'globals';
 import stylistic from '@stylistic/eslint-plugin';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import importPlugin from 'eslint-plugin-import';
+import nodePlugin from 'eslint-plugin-n';
 import promise from 'eslint-plugin-promise';
 import unicorn from 'eslint-plugin-unicorn';
 
@@ -29,7 +30,7 @@ export default defineConfig([
 
   {
     languageOptions: { globals: globals.node },
-    plugins: { '@stylistic': stylistic },
+    plugins: { '@stylistic': stylistic, n: nodePlugin },
     settings: {
       'import/resolver': {
         typescript: true,
@@ -82,6 +83,14 @@ export default defineConfig([
           namespaceFrom: true
         }
       }],
+
+      // Node.js mistakes. Only the rules that do not depend on an `engines` field or
+      // on resolving .ts files; the full recommended set does.
+      'n/no-deprecated-api': 'error',
+      'n/no-process-exit': 'error',
+      'n/handle-callback-err': 'error',
+      'n/no-path-concat': 'error',
+      'n/no-new-require': 'error',
 
       'import/no-cycle': 'error',
       'import/no-extraneous-dependencies': 'error',
