@@ -58,7 +58,7 @@ jobs:
           cache-dependency-path: components/ui/graphql/yarn.lock
       - run: yarn install --frozen-lockfile
       - name: Lint
-        run: yarn eslint src --ext .ts --max-warnings 0
+        run: yarn lint --max-warnings 0
       - name: Typecheck
         run: yarn tsc --noEmit
       - name: Generated types are up to date
