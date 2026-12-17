@@ -1,4 +1,3 @@
-/* eslint-disable import/no-extraneous-dependencies */
 /* eslint-disable import/no-cycle */
 import { RESTDataSource, AugmentedRequest } from '@apollo/datasource-rest';
 import type { KeyValueCache } from '@apollo/utils.keyvaluecache';
@@ -25,7 +24,7 @@ export class DomainsAPI extends RESTDataSource {
 
   // QUERIES //
   async getDomains(jobs = false): Promise<Domain[]> {
-    const res = await this.get(`${this.baseURL!}computedomains${!jobs ? '' : '?batch=true'}`) || [];
+    const res = await this.get(`${this.baseURL!}computedomains${jobs ? '?batch=true' : ''}`) || [];
     let domains = res.map((r: any) => this.domainReducer(r));
     domains = sortBy(domains, 'name');
 

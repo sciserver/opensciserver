@@ -1,4 +1,3 @@
-// eslint-disable-next-line eslint-comments/disable-enable-pair
 /* eslint-disable import/no-cycle */
 import { RESTDataSource, AugmentedRequest } from '@apollo/datasource-rest';
 import type { KeyValueCache } from '@apollo/utils.keyvaluecache';
@@ -13,12 +12,12 @@ type MultipleFileRes = {
   filePath: string
   data: string
   statusCode: string
-}
+};
 
 type MultipleFileReq = {
   filePath: string
   volumeID: string
-}
+};
 
 export class DatasetsAPI extends RESTDataSource {
   override baseURL = `${environment.files.baseUrl}`;
@@ -63,13 +62,16 @@ export class DatasetsAPI extends RESTDataSource {
 
   getReqBody(volumeType: VolumeType, dataVols: DataVolume[], rootVols: RootVolume[]): MultipleFileReq[] {
     switch (volumeType) {
-      case VolumeType.Datavolume:
+      case VolumeType.Datavolume: {
         return map(dataVols, dv => ({ filePath: `${dv.name}/.sciserver/datasets-index.json`, volumeID: dv.id }));
-      case VolumeType.Uservolume:
+      }
+      case VolumeType.Uservolume: {
         return flatMap(rootVols, rv => map(rv.userVolumes, uv => ({ filePath: `${rv.name}/${uv.owner}/${uv.name}/.sciserver/datasets-index.json`, volumeID: uv.id })));
+      }
 
-      default:
+      default: {
         return [];
+      }
     }
   }
 
@@ -105,7 +107,7 @@ export class DatasetsAPI extends RESTDataSource {
       description: res.description,
       catalog: res.catalog,
       tags: res.tags,
-      resources: res.resources != null ? this.resourceReducer(res.resources) : [],
+      resources: res.resources == null ? [] : this.resourceReducer(res.resources),
       source,
       volumeID
     };

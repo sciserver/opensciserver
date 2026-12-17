@@ -1,13 +1,10 @@
-// eslint-disable-next-line eslint-comments/disable-enable-pair
-/* eslint-disable import/no-extraneous-dependencies */
-// eslint-disable-next-line eslint-comments/disable-enable-pair
 /* eslint-disable import/no-cycle */
 import { ApolloServer } from '@apollo/server';
 import { expressMiddleware } from '@apollo/server/express4';
 import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import { makeExecutableSchema } from '@graphql-tools/schema';
 import express from 'express';
-import http from 'http';
+import http from 'node:http';
 import cors from 'cors';
 import { json } from 'body-parser';
 
@@ -42,12 +39,12 @@ const httpServer = http.createServer(app);
 const schema = makeExecutableSchema({ typeDefs, resolvers });
 const server = new ApolloServer<Context>({
   schema,
-  plugins: process.env.IDIES_ENV !== 'production' ?
-    [
+  plugins: process.env.IDIES_ENV === 'production' ?
+    []
+    : [
       // eslint-disable-next-line new-cap
       ApolloServerPluginLandingPageLocalDefault({ footer: false })
-    ]
-    : [],
+    ],
   formatError: (err: any) => {
     // Don't give the specific errors to the client.
     // eslint-disable-next-line no-console
@@ -94,14 +91,12 @@ server.start().then(() => {
       }
     })
   );
-}).catch(() => { });
+}).catch(() => {});
 
 new Promise<void>((resolve) => httpServer.listen({ port: 4000 }, resolve)).then(() => {
   // eslint-disable-next-line no-console
   console.log(`🚀 Server ready at http://localhost:4000/graphql`);
-}).catch(() => {
-
-});
+}).catch(() => {});
 
 app.get('/healthz', (_, res) => {
   res.status(200).send('Okay!');
