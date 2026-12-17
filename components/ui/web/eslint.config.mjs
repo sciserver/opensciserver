@@ -1,4 +1,5 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
+import graphqlPlugin from '@graphql-eslint/eslint-plugin';
 import nextCore from 'eslint-config-next';
 import nextTypescript from 'eslint-config-next/typescript';
 import stylistic from '@stylistic/eslint-plugin';
@@ -7,15 +8,49 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import promise from 'eslint-plugin-promise';
 import unicorn from 'eslint-plugin-unicorn';
 
+// The graphql-eslint processor produces virtual .graphql files; keep the JS/TS
+// configs from being applied to them.
+const codeFiles = ['**/*.{js,jsx,mjs,ts,tsx}'];
+const scoped = (configs) => [configs].flat().map((config) => ({ files: codeFiles, ...config }));
+
 export default defineConfig([
   // React, React Hooks, Next.js and TypeScript rules (typescript-eslint recommended).
   ...nextCore,
   ...nextTypescript,
   // eslint-config-next already registers the jsx-a11y plugin; only add the recommended rules.
-  { rules: jsxA11y.flatConfigs.recommended.rules },
-  promise.configs['flat/recommended'],
-  unicorn.configs.recommended,
-  eslintComments.recommended,
+  ...scoped({ rules: jsxA11y.flatConfigs.recommended.rules }),
+  ...scoped(promise.configs['flat/recommended']),
+  ...scoped(unicorn.configs.recommended),
+  ...scoped(eslintComments.recommended),
+
+  // Validate the gql`` queries in src/graphql against the GraphQL service's schema,
+  // so a query that drifts from the schema fails lint.
+  {
+    files: ['src/graphql/**/*.ts'],
+    processor: graphqlPlugin.processor
+  },
+  {
+    files: ['**/*.graphql'],
+    plugins: { '@graphql-eslint': graphqlPlugin },
+    languageOptions: {
+      parser: graphqlPlugin.parser,
+      parserOptions: {
+        graphQLConfig: {
+          schema: '../graphql/src/generated/schema.graphql',
+          // Some rules (for example require-selections) also need the full set of operations.
+          documents: 'src/graphql/**/*.ts'
+        }
+      }
+    },
+    rules: {
+      ...graphqlPlugin.configs['flat/operations-recommended'].rules,
+      // Existing operations use a Get prefix (GetDomains, ...).
+      '@graphql-eslint/naming-convention': 'off',
+      // Asks every selection to include `id` for Apollo cache normalization. Useful, but it
+      // changes the queries and responses, so it is left as a follow-up.
+      '@graphql-eslint/require-selections': 'off'
+    }
+  },
 
   globalIgnores([
     '.next*/**',
@@ -31,6 +66,7 @@ export default defineConfig([
   ]),
 
   {
+    files: codeFiles,
     plugins: { '@stylistic': stylistic },
     rules: {
       // Formatting. These are the rules the old .eslintrc.json set by hand;

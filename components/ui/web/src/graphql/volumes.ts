@@ -10,6 +10,8 @@ export const VOLUMES = gql`
         userVolumes{
           name
           owner
+          # TODO: this query is unused and UserVolume has no datasets field, so it would fail if run.
+          # eslint-disable-next-line @graphql-eslint/fields-on-correct-type
           datasets{
             name
             logo
