@@ -1,4 +1,4 @@
-import { FC, useContext, useEffect, useState } from 'react';
+import { FC, useContext, useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@apollo/client';
 import { useRouter } from 'next/router';
 import Image from 'next/image';
@@ -89,7 +89,6 @@ export const Login: FC = () => {
 
   const { setToken, setIsAuthenticated } = useContext(UserContext);
 
-  const [callback, setCallback] = useState<string>('');
 
   const [height, setHeight] = useState<number>(0);
   const [username, setUsername] = useState<string>('');
@@ -108,21 +107,18 @@ export const Login: FC = () => {
   // ON MOUNT: UI config
   useEffect(() => {
     window.addEventListener('resize', handleWindowResize);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- window is not available during server render
     setHeight(window.innerHeight);
+
+    return () => window.removeEventListener('resize', handleWindowResize);
   }, []);
 
-  useEffect(() => {
-    if (!router.isReady) {
-      return;
-    }
-
+  // Where to send the user after logging in; empty means the landing page.
+  const callback = useMemo<string>(() => {
     const { callbackURL } = router.query;
 
-    if (callbackURL) {
-      setCallback(decodeURIComponent((callbackURL as string).replaceAll('+', ' ')));
-    }
-
-  }, [router]);
+    return callbackURL ? decodeURIComponent((callbackURL as string).replaceAll('+', ' ')) : '';
+  }, [router.query]);
 
   const submit = async (e: { preventDefault: () => void; }) => {
     e.preventDefault();
@@ -154,6 +150,7 @@ export const Login: FC = () => {
     if (data) {
       handleLogin();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per login response; re-running when router or callback change would log in twice
   }, [data]);
 
   return <Styled {...{ height }}>

@@ -36,6 +36,7 @@ export const DomainOptions: FC<Props> = ({ domainList, domainChoice, setDomainCh
   const [filteredDomains, setFilteredDomains] = useState<Domain[]>(domainList || []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the list when the parent list changes; the search box also sets this state
     setFilteredDomains(domainList);
   }, [domainList]);
 

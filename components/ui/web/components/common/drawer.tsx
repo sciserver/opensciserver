@@ -126,13 +126,14 @@ export const DrawerNav: FC = (props: ComponentProps) => {
     if (!user) {
       getUser();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: fetch the user once; re-running when user changes would reset the menu option
   }, []);
 
   useEffect(() => {
     if (userData && userData.getUser) {
       setUser(userData.getUser);
     }
-  }, [userData]);
+  }, [userData, setUser]);
 
   const drawerOptions: DrawerOption[] = [
     {

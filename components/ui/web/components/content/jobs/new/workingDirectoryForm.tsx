@@ -63,12 +63,14 @@ export const WorkingDirectoryForm: FC<Props> = ({
 
   useEffect(() => {
     const scratchVol = filteredOwned.find(uv => uv.name === 'scratch');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps the form state in sync with the volume choice
     setWorkingDirectoryUserVolumesChoice(scratchVol);
   }, [filteredOwned]);
 
   useEffect(() => {
     if (useTemporaryVolume) {
       setResultsFolderURI(`${process.env.NEXT_PUBLIC_JOB_WORKSPACE_PATH}Temporary/${user?.userName}/jobs/`);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps the form state in sync with the volume choice
       setPathToFile('');
       return;
     }
@@ -76,7 +78,7 @@ export const WorkingDirectoryForm: FC<Props> = ({
     const basepath = `${process.env.NEXT_PUBLIC_JOB_WORKSPACE_PATH}${workingDirectoryUserVolumesChoice!.rootVolumeName}/${workingDirectoryUserVolumesChoice!.owner}/${workingDirectoryUserVolumesChoice!.name}/`;
     setUserSetResultFolderBasePath(basepath);
     setResultsFolderURI(basepath);
-  }, [useTemporaryVolume, workingDirectoryUserVolumesChoice, user]);
+  }, [useTemporaryVolume, workingDirectoryUserVolumesChoice, user, setResultsFolderURI]);
 
   useEffect(() => {
     if (useTemporaryVolume) {
@@ -84,7 +86,7 @@ export const WorkingDirectoryForm: FC<Props> = ({
     }
 
     setResultsFolderURI(userSetResultFolderBasePath + pathToFile);
-  }, [pathToFile, userSetResultFolderBasePath, useTemporaryVolume]);
+  }, [pathToFile, userSetResultFolderBasePath, useTemporaryVolume, setResultsFolderURI]);
 
   return <Styled>
     <h4>Working Directory</h4>

@@ -140,6 +140,7 @@ export const DatasetDetail: FC<Props> = ({ }) => {
       }
     );
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch when the route changes; getDataset is not stable in Apollo 3.7
   }, [router]);
 
   const dataset = useMemo<Dataset | null>(() => {
@@ -181,7 +182,7 @@ export const DatasetDetail: FC<Props> = ({ }) => {
       return dataset.resources.filter(r => singular(r.kind.toLowerCase()) === singular(tabs[valueTab]).toLowerCase());
     }
     return [];
-  }, [valueTab]);
+  }, [dataset, tabs, valueTab]);
 
   const handleReturnToList = (e: { preventDefault: () => void; }) => {
     e.preventDefault();

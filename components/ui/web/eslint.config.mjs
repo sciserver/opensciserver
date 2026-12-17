@@ -129,12 +129,6 @@ export default defineConfig([
       'unicorn/no-useless-undefined': 'off',
       'unicorn/no-abusive-eslint-disable': 'off',
 
-      // New checks (not enforced by the old config) that flag existing code and need
-      // case-by-case fixes with behavior review. Tracked as a follow-up; see the PR.
-      'react-hooks/exhaustive-deps': 'off',
-      'react-hooks/set-state-in-effect': 'off',
-      'react-hooks/set-state-in-render': 'off',
-      'react-hooks/purity': 'off',
       // `window` and `globalThis` differ for SSR checks like `typeof window`.
       'unicorn/prefer-global-this': 'off',
 

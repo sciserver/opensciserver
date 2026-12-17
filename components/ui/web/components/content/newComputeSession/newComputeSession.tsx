@@ -137,7 +137,7 @@ export const NewComputeSession: FC<Props> = ({
       return data.getDomains;
     }
     return [];
-  }, [data, editJob]);
+  }, [data, editJob, isJob, setDomainChoice]);
 
   const imageList = useMemo<Image[]>(() => {
     if (domainChoice) {
@@ -152,7 +152,7 @@ export const NewComputeSession: FC<Props> = ({
       return domainChoice.images;
     }
     return [];
-  }, [domainChoice, editJob]);
+  }, [domainChoice, editJob, isJob, setImageChoice]);
 
   const dataVolumeList = useMemo<DataVolume[]>(() => {
     if (domainChoice) {
@@ -162,7 +162,7 @@ export const NewComputeSession: FC<Props> = ({
       return domainChoice.dataVolumes;
     }
     return [];
-  }, [domainChoice, editJob]);
+  }, [domainChoice, editJob, setDataVolumesChoice]);
 
   const userVolumeList = useMemo<UserVolume[]>(() => {
     if (domainChoice) {
@@ -174,7 +174,7 @@ export const NewComputeSession: FC<Props> = ({
       return domainChoice.userVolumes;
     }
     return [];
-  }, [domainChoice, editJob]);
+  }, [domainChoice, editJob, setUserVolumesChoice]);
 
   const tabs = useMemo<string[]>(() => {
     let baseTabs = ['Domains', 'Images', 'Data vols', 'User vols'];
@@ -195,7 +195,7 @@ export const NewComputeSession: FC<Props> = ({
       setCommand!(editJob.command);
       setResultsFolderURI!(editResultsFolderURI);
     }
-  }, [editJob]);
+  }, [editJob, setCommand, setResultsFolderURI]);
 
   const handleSubmit = () => {
     if (isJob && (!command || !command.length)) {

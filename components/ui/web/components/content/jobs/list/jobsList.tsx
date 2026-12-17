@@ -202,6 +202,7 @@ export const JobsList: FC = () => {
 
     const nextCursor = allJobs.getJobs.jobs.at(-1)?.submissionTime || '';
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- page cursor bookkeeping keyed on the fetched page
     setPageCursors(prevCursors => {
       if (prevCursors[paginationModel.page + 1] === nextCursor) {
         return prevCursors;
