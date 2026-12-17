@@ -1,4 +1,3 @@
-/* eslint-disable import/no-extraneous-dependencies */
 /* eslint-disable import/no-cycle */
 import { RESTDataSource, AugmentedRequest } from '@apollo/datasource-rest';
 import type { KeyValueCache } from '@apollo/utils.keyvaluecache';
@@ -7,7 +6,7 @@ import { environment } from '../environment';
 import { User } from '../generated/typings';
 
 export class AccountsAPI extends RESTDataSource {
-  private loginPortalURL = `${environment.loginPortal.baseUrl}`
+  private loginPortalURL = `${environment.loginPortal.baseUrl}`;
   private racmURL = `${environment.racm.userUrl}`;
   private token: string;
 

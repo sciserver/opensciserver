@@ -41,11 +41,11 @@ export const appBarHeight = 64;
 
 type Props = {
   open: boolean
-}
+};
 
 type ComponentProps = {
   window?: () => Window;
-}
+};
 
 const Styled = styled.div`
   .MuiAppBar-root {
@@ -112,7 +112,7 @@ export const DrawerNav: FC = (props: ComponentProps) => {
 
   const [getUser, { data: userData }] = useLazyQuery(GET_USER);
 
-  const [toggleDrawerOpen, setToggleDrawerOpen] = useState<boolean>(false);
+  const [, setToggleDrawerOpen] = useState<boolean>(false);
 
   const handleOptionChange = (option: string) => {
     setMenuOption(option);
@@ -126,13 +126,14 @@ export const DrawerNav: FC = (props: ComponentProps) => {
     if (!user) {
       getUser();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: fetch the user once; re-running when user changes would reset the menu option
   }, []);
 
   useEffect(() => {
     if (userData && userData.getUser) {
       setUser(userData.getUser);
     }
-  }, [userData]);
+  }, [userData, setUser]);
 
   const drawerOptions: DrawerOption[] = [
     {

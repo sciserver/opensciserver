@@ -21,7 +21,7 @@ export const themes = {
       awaiting00: '#FEF7E5',
       awaiting11: '#E3A300',
       error01: '#FDECEB',
-      error09: '#E8453C',
+      error09: '#E8453C'
     },
     brand: {
       primaryColor: '#1CBC8D',

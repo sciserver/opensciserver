@@ -67,9 +67,7 @@ export const NewComputeSessionForm: FC<Props> = ({
     />
     <List
       className="summary"
-      sx={{
-        '& ul': { padding: 0 }
-      }}
+      sx={{ '& ul': { padding: 0 } }}
       subheader={<li />}
     >
       <li key={`section-domain`}>
@@ -129,6 +127,7 @@ export const NewComputeSessionForm: FC<Props> = ({
           }
           {dataVolumesChoice.map(dv =>
             <ListItem
+              key={dv.id}
               secondaryAction={
                 <>
                   <IconButton aria-label="more options">
@@ -153,6 +152,7 @@ export const NewComputeSessionForm: FC<Props> = ({
           <ListSubheader><h3>User Volumes</h3></ListSubheader>
           {userVolumesChoice.map(uv =>
             <ListItem
+              key={uv.id}
               secondaryAction={
                 <IconButton aria-label="more options">
                   <MoreHorizIcon />

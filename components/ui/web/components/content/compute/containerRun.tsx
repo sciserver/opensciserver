@@ -1,5 +1,3 @@
-// eslint-disable-next-line eslint-comments/disable-enable-pair
-/* eslint-disable import/no-extraneous-dependencies */
 import { FC, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useLazyQuery } from '@apollo/client';
@@ -21,7 +19,7 @@ import { bannerHeightVar, netMargin } from 'components/common/layout';
 type StyleProps = {
   open: boolean
   appBar: boolean
-}
+};
 
 const Styled = styled.div`
   margin-top: ${(props: StyleProps) => props.appBar ? -20 : 0}px;
@@ -89,7 +87,7 @@ export const ContainerRun: FC = ({ }) => {
   // State Management
   const [pingInterval, setPingInterval] = useState<number | null>(Number.parseInt(process.env.NEXT_PUBLIC_COMPUTE_PING_INTERVAL || '300000')); //Try pinging container every 5 minutes
   const [containerId, setContainerId] = useState<string>();
-  const [userLastActivity, setUserLastActivity] = useState<number>(Date.now());
+  const [userLastActivity, setUserLastActivity] = useState<number>(() => Date.now());
   const [path, setPath] = useState<string>('/');
   const [loadingIframe, setLoadingIframe] = useState<boolean>(false);
 
@@ -106,7 +104,7 @@ export const ContainerRun: FC = ({ }) => {
     setMenuOption('compute');
     setShowAppBar(false);
     return () => setShowAppBar(true);
-  }, []);
+  }, [setMenuOption, setShowAppBar]);
 
   // ON MOUNT: API calling
   useEffect(() => {
@@ -123,6 +121,7 @@ export const ContainerRun: FC = ({ }) => {
 
     if (p) {
       p = sanitize(p as string);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- part of the one-time container request below
       setPath(p);
     }
 
@@ -137,6 +136,7 @@ export const ContainerRun: FC = ({ }) => {
         }
       }
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the route is ready; getContainerID is not stable in Apollo 3.7 and re-running would request duplicate sessions
   }, [router]);
 
   const showReloadModal = () => {
@@ -198,7 +198,9 @@ export const ContainerRun: FC = ({ }) => {
 
   const containerURL = useMemo<string>(() => {
     if (dataContainerID) {
+      // eslint-disable-next-line react-hooks/set-state-in-render -- TODO: side effect inside useMemo; move to an effect once it can be tested against a running backend
       setContainerId(dataContainerID.getContainerID);
+      // eslint-disable-next-line react-hooks/set-state-in-render -- TODO: see above
       setLoadingIframe(true);
 
       const url = new URL(`${process.env.NEXT_PUBLIC_NOTEBOOKS_URL}/go`);
@@ -210,6 +212,7 @@ export const ContainerRun: FC = ({ }) => {
     }
 
     return '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the container id arrives; a token or path change must not reload the iframe
   }, [dataContainerID]);
 
   useEffect(() => {

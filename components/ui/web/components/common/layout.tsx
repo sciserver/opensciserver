@@ -11,16 +11,16 @@ export type DrawerOption = {
   value: string
   onClick: () => void
   icon: JSX.Element
-}
+};
 
 type Props = {
   children: any
-}
+};
 
 type StyleProps = {
   open: boolean
   appBar: boolean
-}
+};
 
 export const netMargin = 50;
 export const drawerOpenMargin = drawerOpenWidth + netMargin;
@@ -56,6 +56,7 @@ export const Layout: FC<Props> = ({ children }) => {
   // Remember the dismissal across visits. Storage may be unavailable (private mode, blocked site data).
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read after hydration; reading localStorage during render would not match the server HTML
       setDismissed(window.localStorage.getItem(bannerDismissedKey) === 'true');
     }
     catch {

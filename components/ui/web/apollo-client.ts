@@ -1,4 +1,3 @@
-/* eslint-disable object-curly-newline */
 import { ApolloClient, createHttpLink, InMemoryCache } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 import Cookies from 'js-cookie';
@@ -22,14 +21,12 @@ const authLink = setContext((_, { headers }) => {
 const client = new ApolloClient({
   // eslint-disable-next-line unicorn/prefer-spread
   link: authLink.concat(httpLink),
-  cache: new InMemoryCache(
-    {
-      typePolicies: {
-        Dataset: { keyFields: ['name', 'source'] },
-        Container: { keyFields: ['id'] }
-      }
+  cache: new InMemoryCache({
+    typePolicies: {
+      Dataset: { keyFields: ['name', 'source'] },
+      Container: { keyFields: ['id'] }
     }
-  ),
+  }),
   connectToDevTools: true
 });
 

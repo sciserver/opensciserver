@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { useLazyQuery } from '@apollo/client';
 import Swal from 'sweetalert2';
 import { DataGrid, GridActionsCellItem, GridColDef, GridRowId, GridRowParams } from '@mui/x-data-grid';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- used by the commented-out delete action below
 import { Delete as DeleteIcon, PlayArrow as PlayArrowIcon } from '@mui/icons-material';
 
 import { Container, UserVolume } from 'src/graphql/typings';
@@ -47,7 +48,7 @@ const Styled = styled.div`
 type Props = {
   containerList: Container[];
   selectContainer: (container: Container) => void;
-}
+};
 
 export const ContainerDataGrid: FC<Props> = ({ containerList, selectContainer }) => {
   const router = useRouter();
@@ -57,7 +58,9 @@ export const ContainerDataGrid: FC<Props> = ({ containerList, selectContainer })
   const [pendingContainerId, setPendingContainerId] = useState<GridRowId | null>(null);
 
   // TODO: implement delete container mutation and logic
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- placeholder until the delete action is enabled
   const deleteContainer = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     (id: GridRowId) => () => {
       // Delete logic goes here
     },
@@ -160,6 +163,7 @@ export const ContainerDataGrid: FC<Props> = ({ containerList, selectContainer })
       flex: 0.8,
       getActions: (params) => [
         <GridActionsCellItem
+          key="run"
           icon={
             <Tooltip title="Run Container">
               <PlayArrowIcon className="run-icon" />
@@ -168,7 +172,7 @@ export const ContainerDataGrid: FC<Props> = ({ containerList, selectContainer })
           label="Run"
           disabled={pendingContainerId === params.id}
           onClick={runContainer(params)}
-        />,
+        />
         // NOTE: Delete action is currently hidden until the delete container 
         // functionality works end-to-end. The code is left here for reference
         // and future implementation. There are permission issues that we haven't

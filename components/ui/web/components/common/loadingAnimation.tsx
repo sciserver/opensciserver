@@ -9,11 +9,11 @@ import { drawerClosedWidth, drawerOpenWidth } from 'components/common/drawer';
 
 type Props = {
   backDropIsOpen: boolean
-}
+};
 
 type StyledProps = {
   drawerOpen: boolean
-}
+};
 
 const StyledBackdrop = styled(Backdrop)`
   z-index: 1000;

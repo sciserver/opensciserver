@@ -1,5 +1,3 @@
-// eslint-disable-next-line eslint-comments/disable-enable-pair
-/* eslint-disable import/no-extraneous-dependencies */
 // import/no-extraneous-dependencies
 import { FC, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
@@ -103,7 +101,7 @@ const Styled = styled.div`
 
 type Props = {
   dataset?: Dataset;
-}
+};
 
 export const DatasetDetail: FC<Props> = ({ }) => {
 
@@ -142,6 +140,7 @@ export const DatasetDetail: FC<Props> = ({ }) => {
       }
     );
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch when the route changes; getDataset is not stable in Apollo 3.7
   }, [router]);
 
   const dataset = useMemo<Dataset | null>(() => {
@@ -183,7 +182,7 @@ export const DatasetDetail: FC<Props> = ({ }) => {
       return dataset.resources.filter(r => singular(r.kind.toLowerCase()) === singular(tabs[valueTab]).toLowerCase());
     }
     return [];
-  }, [valueTab]);
+  }, [dataset, tabs, valueTab]);
 
   const handleReturnToList = (e: { preventDefault: () => void; }) => {
     e.preventDefault();
@@ -205,7 +204,7 @@ export const DatasetDetail: FC<Props> = ({ }) => {
             </div>
             <p>{dataset.summary}</p>
             <div className="tags">
-              {dataset!.tags && dataset!.tags.map(t => <Chip onClick={() => router.push(`/datasets?tag=${t}`)} className="tag" label={t} variant="outlined" />)}
+              {dataset!.tags && dataset!.tags.map(t => <Chip key={t} onClick={() => router.push(`/datasets?tag=${t}`)} className="tag" label={t} variant="outlined" />)}
             </div>
           </div>
         </div>

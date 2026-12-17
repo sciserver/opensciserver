@@ -52,7 +52,6 @@ export const NewJob: FC = () => {
       }
     );
 
-  // eslint-disable-next-line unicorn/consistent-function-scoping
   const submit = () => {
 
     setLoadingSubmit(true);
@@ -90,6 +89,7 @@ export const NewJob: FC = () => {
     if (rerunFromJobId) {
       getEditJob({ variables: { jobId: rerunFromJobId } });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch when the route is ready; getEditJob is not stable in Apollo 3.7
   }, [router]);
 
   const editJob = useMemo<Job | undefined>(() => {

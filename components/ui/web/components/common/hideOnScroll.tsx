@@ -6,7 +6,7 @@ import { Slide, useScrollTrigger } from '@mui/material';
 type Props = {
   window?: () => Window;
   children: React.ReactElement
-}
+};
 
 export const HideOnScroll: FC<Props> = ({ children, window }) => {
 

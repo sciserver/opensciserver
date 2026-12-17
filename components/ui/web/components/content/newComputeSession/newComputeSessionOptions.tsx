@@ -88,6 +88,7 @@ export const NewComputeSessionOptions: FC<Props> = ({
 
   useEffect(() => {
     if (commandError || isEditJob) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- jump to the Command tab when validation fails or a job is re-run
       setTabValue(4);
     }
   }, [commandError, isEditJob]);

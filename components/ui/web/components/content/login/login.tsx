@@ -1,4 +1,4 @@
-import { FC, useContext, useEffect, useState } from 'react';
+import { FC, useContext, useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@apollo/client';
 import { useRouter } from 'next/router';
 import Image from 'next/image';
@@ -16,7 +16,7 @@ import logo from 'public/sciserver-logo.png';
 
 type StyleProps = {
   height: number
-}
+};
 
 const Styled = styled.div`
   height: ${(props: StyleProps) => props.height}px;
@@ -89,7 +89,6 @@ export const Login: FC = () => {
 
   const { setToken, setIsAuthenticated } = useContext(UserContext);
 
-  const [callback, setCallback] = useState<string>('');
 
   const [height, setHeight] = useState<number>(0);
   const [username, setUsername] = useState<string>('');
@@ -108,21 +107,18 @@ export const Login: FC = () => {
   // ON MOUNT: UI config
   useEffect(() => {
     window.addEventListener('resize', handleWindowResize);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- window is not available during server render
     setHeight(window.innerHeight);
+
+    return () => window.removeEventListener('resize', handleWindowResize);
   }, []);
 
-  useEffect(() => {
-    if (!router.isReady) {
-      return;
-    }
-
+  // Where to send the user after logging in; empty means the landing page.
+  const callback = useMemo<string>(() => {
     const { callbackURL } = router.query;
 
-    if (callbackURL) {
-      setCallback(decodeURIComponent((callbackURL as string).replace(/\+/g, ' ')));
-    }
-
-  }, [router]);
+    return callbackURL ? decodeURIComponent((callbackURL as string).replaceAll('+', ' ')) : '';
+  }, [router.query]);
 
   const submit = async (e: { preventDefault: () => void; }) => {
     e.preventDefault();
@@ -154,6 +150,7 @@ export const Login: FC = () => {
     if (data) {
       handleLogin();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per login response; re-running when router or callback change would log in twice
   }, [data]);
 
   return <Styled {...{ height }}>
@@ -221,6 +218,8 @@ export const Login: FC = () => {
               size="large"
               onClick={() => {
                 const globusURL = `${process.env.NEXT_PUBLIC_LOGIN_PORTAL_URL || ''}keycloak-sso?callbackUrl=${process.env.NEXT_PUBLIC_GLOBUS_CALLBACK_URL || ''}`;
+                // Absolute URL on the login portal, not a Next.js page; the rule cannot tell because it is built from env vars.
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                 window.location.href = globusURL;
               }}
               startIcon={<Image src="https://www.globus.org/assets/images/logo_globus-solid.svg" alt="Globus logo" width="40" height="40" />}

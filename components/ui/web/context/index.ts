@@ -1,4 +1,3 @@
-// eslint-disable-next-line eslint-comments/disable-enable-pair
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { createContext } from 'react';
 import { User } from 'src/graphql/typings';
@@ -14,11 +13,11 @@ interface UserContextInterface {
 
 export const UserContext = createContext<UserContextInterface>({
   isAuthenticated: false,
-  setIsAuthenticated: (isAuth) => { },
+  setIsAuthenticated: (isAuth) => {},
   user: undefined,
-  setUser: (user) => { },
+  setUser: (user) => {},
   token: '',
-  setToken: (token) => { }
+  setToken: (token) => {}
 
 });
 
@@ -35,11 +34,11 @@ interface AppContextInterface {
 
 export const AppContext = createContext<AppContextInterface>({
   menuOption: 'datasets',
-  setMenuOption: (option) => { },
+  setMenuOption: (option) => {},
   drawerOpen: true,
-  setDrawerOpen: (open: boolean) => { },
+  setDrawerOpen: (open: boolean) => {},
   showAppBar: true,
-  setShowAppBar: (show: boolean) => { },
+  setShowAppBar: (show: boolean) => {},
   showBanner: true,
-  setShowBanner: (show: boolean) => { }
+  setShowBanner: (show: boolean) => {}
 });

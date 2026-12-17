@@ -2,7 +2,6 @@ function stringToColor(string: string) {
   let hash = 0;
   let i;
 
-  /* eslint-disable no-bitwise */
   for (i = 0; i < string.length; i += 1) {
     hash = (string.codePointAt(i) || 0) + ((hash << 5) - hash);
   }
@@ -10,10 +9,9 @@ function stringToColor(string: string) {
   let color = '#';
 
   for (i = 0; i < 3; i += 1) {
-    const value = (hash >> (i * 8)) & 0xff;
+    const value = (hash >> (i * 8)) & 0xFF;
     color += `00${value.toString(16)}`.slice(-2);
   }
-  /* eslint-enable no-bitwise */
 
   return color;
 }

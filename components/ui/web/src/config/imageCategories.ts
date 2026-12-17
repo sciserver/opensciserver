@@ -34,5 +34,5 @@ export const imageCategories: ImageCategory[] = [
     key: 'turbulence',
     title: 'Turbulence',
     keywords: ['turbulence']
-  },
+  }
 ];

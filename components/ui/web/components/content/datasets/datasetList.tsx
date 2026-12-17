@@ -90,12 +90,14 @@ export const DatasetList: FC = () => {
 
     getDataVolumeDatasets();
     getUserVolumeDatasets();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only; the lazy queries are not stable in Apollo 3.7
   }, []);
 
   // Handle Datavolume datasets query data 
   useEffect(() => {
     const dsDV = (dataDVs?.getDatasets as Dataset[]);
     if (dsDV) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- copies query results into the filterable lists
       setDataVolumeDatasets(dsDV);
       setDataVolumeDatasetsUnfiltered(dsDV);
     }
@@ -106,6 +108,7 @@ export const DatasetList: FC = () => {
   useEffect(() => {
     const dsUV = (dataUVs?.getDatasets as Dataset[]);
     if (dsUV) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- copies query results into the filterable lists
       setUserVolumeDatasets(dsUV);
       setUserVolumeDatasetsUnfiltered(dsUV);
     }
@@ -143,11 +146,15 @@ export const DatasetList: FC = () => {
     let { tag } = query;
     tag = compact(sanitize((tag as string))?.split(',') || []);
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- applies the tag filter from the URL once the route is ready
     handleTagFilter(tag);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- handleTagFilter is recreated every render; the effect is keyed on the route
   }, [router]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- applies the tag filter when the selection changes
     handleTagFilter(selectedTags);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- handleTagFilter is recreated every render; the effect is keyed on the selection
   }, [selectedTags]);
 
   const searchDatasetParams = (dataset: Dataset, input: string) => {

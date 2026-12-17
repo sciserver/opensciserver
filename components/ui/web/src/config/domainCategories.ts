@@ -16,5 +16,5 @@ export const domainCategories: DomainCategory[] = [
     key: 'gpu',
     title: 'GPU',
     keywords: ['gpu']
-  },
+  }
 ];
